@@ -8,6 +8,11 @@
   A lightweight native macOS menu bar app for checking AI subscription allowances, API billing totals, and local token history.
 </p>
 
+<p align="center">
+  <img src="docs/images/menu-bar.png" alt="PromptFuel in the macOS menu bar, showing Claude Work at 62% and Codex Personal at 28% remaining."><br>
+  <sub>Default menu bar pins with sample readings.</sub>
+</p>
+
 > [!IMPORTANT]
 > **Built around one specific setup.** PromptFuel was written around the maintainer's particular mix of subscriptions, local T3 Code profiles, and API billing accounts. Several adapters expect specific local profile directories, a verified T3 Code Nightly build, or optional provider keys. Check the [adapter summary](#what-each-adapter-does-and-its-limitations) and [Setup guide](docs/setup.md) before expecting every row to populate on your Mac.
 
