@@ -8,6 +8,8 @@
 
 ## Repository layout
 
+Use the same `main` checkout for local builds and releases. Keep machine-specific setup scripts and configuration backups in the ignored `.local/` directory. PromptFuel reads peer and budget preferences from macOS defaults, billing credentials from Keychain, and the local signing identity from this checkout’s Git configuration. [Setup guide](setup.md)
+
 - `Package.swift` — SwiftPM manifest defining `PromptFuelCore` (library) and `PromptFuel` (`PromptFuelApp` executable).
 - `Packaging/Info.plist` — App bundle metadata (`io.github.dileep-kishore.PromptFuel`, `LSUIElement`, `LSMinimumSystemVersion` 14.0).
 - `Scripts/package.sh` — Builds release binary, assembles `dist/PromptFuel.app`, verifies `Info.plist`, code-signs, and optionally creates a zip + `.sha256` (`--archive`).

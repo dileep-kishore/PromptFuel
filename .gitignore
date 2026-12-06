@@ -6,8 +6,12 @@ xcuserdata/
 *.xcuserstate
 __pycache__/
 .ruff_cache/
+/.local/
+/.serena/
 .env
 .env.*
+*.pem
+*.key
 *.p12
 *.pfx
 *.keychain*
