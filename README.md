@@ -5,7 +5,7 @@
 <h1 align="center">PromptFuel</h1>
 
 <p align="center">
-  A lightweight native macOS menu bar app for checking AI subscription allowances, API billing totals, and local token history.
+  AI subscription allowances, API billing totals, and local token history in the macOS menu bar and the Noctalia 5.6 bar on Linux.
 </p>
 
 <p align="center">
@@ -21,6 +21,10 @@
 | ![PromptFuel overview in light appearance](docs/images/overview-light.png) | ![PromptFuel overview in dark appearance](docs/images/overview-dark.png) |
 
 ## Get PromptFuel
+
+**Linux / Noctalia.** Build the user-local package, enable the plugin, and verify it beside Headroom on Tsuki. [Noctalia setup and restore guide](docs/noctalia.md)
+
+### macOS
 
 Download the Apple Silicon app and SHA-256 checksum from [Releases](https://github.com/dileep-kishore/PromptFuel/releases/latest), or build it on your Mac with the commands below. Unzip it, move PromptFuel to Applications, and open it. Click its icons in the menu bar to see Overview. The download has an ad-hoc signature and has not been notarized by Apple. [Verify and open the download](docs/setup.md#opening-a-downloaded-release).
 
@@ -50,7 +54,7 @@ Scripts/package.sh --archive
 
 ## What each adapter does (and its limitations)
 
-PromptFuel reads existing local caches and optional billing APIs.
+The table describes the Mac adapters. The Linux guide lists the profiles, writer checks and credential storage supported on Tsuki. [Noctalia account requirements](docs/noctalia.md#use-the-bar)
 
 | Area | What it reads | Key limitations |
 | --- | --- | --- |

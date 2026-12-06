@@ -1,4 +1,6 @@
-# Setup & Configuration
+# macOS Setup & Configuration
+
+On Linux, follow the [Noctalia setup and restore guide](noctalia.md).
 
 PromptFuel is designed around a specific set of local profiles and optional API keys. Every integration is independent: missing profiles or unconfigured keys simply appear as unavailable or unconfigured without blocking other rows.
 

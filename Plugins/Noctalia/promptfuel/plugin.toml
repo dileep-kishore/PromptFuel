@@ -1,0 +1,31 @@
+id = "dileep-kishore/promptfuel"
+name = "PromptFuel"
+version = "1.0.0"
+plugin_api = 48
+author = "Dileep Kishore"
+icon = "flame"
+description = "Local subscription allowances, usage history and API billing."
+tags = ["bar", "panel", "ai"]
+
+[[service]]
+id = "collector"
+entry = "service.luau"
+
+[[widget]]
+id = "bar"
+entry = "bar.luau"
+
+[widget.actions]
+right = "plugin dileep-kishore/promptfuel:collector all refresh"
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 440
+height = 540
+placement = "attached"
+position = "auto"
+open_near_click = true
+dismiss_on_outside_click = true
+keyboard_focus = "exclusive"
+capture_keys = ["escape", "r", "1", "2", "3"]
