@@ -17,7 +17,7 @@
 
 ## Get PromptFuel
 
-Download the Apple Silicon app and SHA-256 checksum from [Releases](https://github.com/dileep-kishore/PromptFuel/releases/latest), or build it on your Mac with the commands below. Unzip it, move PromptFuel to Applications, and open it. Click its icons in the menu bar to see Overview. The download has an ad-hoc signature and has not been notarized by Apple.
+Download the Apple Silicon app and SHA-256 checksum from [Releases](https://github.com/dileep-kishore/PromptFuel/releases/latest), or build it on your Mac with the commands below. Unzip it, move PromptFuel to Applications, and open it. Click its icons in the menu bar to see Overview. The download has an ad-hoc signature and has not been notarized by Apple. [Verify and open the download](docs/setup.md#opening-a-downloaded-release).
 
 ### Requirements
 

@@ -2,6 +2,12 @@
 
 PromptFuel is designed around a specific set of local profiles and optional API keys. Every integration is independent: missing profiles or unconfigured keys simply appear as unavailable or unconfigured without blocking other rows.
 
+## Opening a downloaded release
+
+Download the Apple Silicon zip and its matching checksum from [Releases](https://github.com/dileep-kishore/PromptFuel/releases/latest). In their download directory, run `shasum -a 256 -c PromptFuel-*-macOS-arm64.zip.sha256`. The expected result is the zip filename followed by `OK`.
+
+Unzip the app and move it to Applications. Apple has not notarized this build. If Gatekeeper blocks a download you chose to trust and verified, Apple documents the per-app **Open Anyway** control in System Settings → Privacy & Security. [Apple’s guide to opening downloaded apps](https://support.apple.com/en-us/102445)
+
 ## Building and launching
 
 ```bash
@@ -16,7 +22,7 @@ PromptFuel runs as a menu bar accessory app (`LSUIElement = true`, single instan
 `Scripts/package.sh` signs `dist/PromptFuel.app` using the bundle identifier `io.github.dileep-kishore.PromptFuel`:
 
 1. If `CODE_SIGN_IDENTITY` is set in your environment, `Scripts/package.sh` signs with that identity.
-2. Otherwise, it checks `git config --local --get promptfuel.signingIdentity`.
+2. For a local build without `--archive`, it next checks `git config --local --get promptfuel.signingIdentity`. Archives use ad-hoc signing unless you supply `CODE_SIGN_IDENTITY` for the build.
 3. If neither is set, it signs ad-hoc (`-`).
 
 Self-built bundles are **not notarized**. For personal local use on the Mac where you build:
@@ -45,7 +51,7 @@ PromptFuel reads local files maintained by T3 Code and provider CLIs. It never w
 - **Codex Personal:** T3 instance `codex` (without `shadowHomePath`/`homePath`) plus `~/.codex/auth.json`.
 - **Codex Work:** A separate T3 `codex` instance whose `shadowHomePath` resolves to `~/.codex_work`, signed in to a distinct account from `~/.codex`.
 - **Cursor · Overall & Grok Bot:** A single enabled T3 `cursor` instance plus `~/.cursor/cli-config.json`.
-- **Antigravity Work & Personal:** T3 instance `antigravity` for Work, and a T3 `antigravity` driver instance with display name `Antigravity - Personal` for Personal.
+- **Antigravity Work & Personal:** The Work slot requires the `antigravity` T3 instance with `config.authMethod` set to `oauth-business`. Weekly history also requires a nonempty `config.gcpProject`. The Personal slot selects an Antigravity instance named `Antigravity - Personal`.
 
 ## Optional interactive Keychain connections
 

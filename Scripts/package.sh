@@ -51,7 +51,7 @@ iconutil -c icns "$iconset" -o "$app/Contents/Resources/PromptFuel.icns"
 install -m 644 Packaging/Info.plist "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 signer="${CODE_SIGN_IDENTITY:-}"
-if [[ -z "$signer" ]]; then
+if [[ -z "$signer" && "$archive" == false ]]; then
   signer="$(git config --local --get promptfuel.signingIdentity 2>/dev/null || true)"
 fi
 codesign --force --sign "${signer:--}" --identifier io.github.dileep-kishore.PromptFuel "$app"
