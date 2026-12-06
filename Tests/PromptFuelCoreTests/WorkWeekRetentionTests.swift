@@ -1,0 +1,160 @@
+import Foundation
+import Testing
+@testable import PromptFuelCore
+
+@Suite struct WorkWeekRetentionTests {
+    private let friday: Int64 = 1_796_371_200_000
+    private let id = String(repeating: "a", count: 64)
+    private let other = String(repeating: "b", count: 64)
+
+    private func row(_ id: String, stamp: Int64, tokens: Int) -> UsageEvent {
+        UsageEvent(id: id, stamp: stamp, account: "work", usage: [tokens,0,0,0,0,0], grokModel: nil, grokBot: nil, aliases: [id])
+    }
+
+    private func reader(_ rows: [UsageEvent], _ mtime: Int64, daily: Bool = false, scope: String? = nil) -> HistoryCollector.PageReader {
+        { host, _, source, range, cursor, _, _, _ in
+            guard source == .antigravity || (daily && source == .codex) else { throw HistoryError.sourceUnavailable }
+            return HistoryPage(version: 1, host: host, source: source, start: range.lowerBound, end: range.upperBound,
+                               revision: id, offset: cursor, next: nil, split: false, finished: true, complete: [],
+                               rows: source == .antigravity ? rows : [], conflicts: [], notes: ["projected"], available: true,
+                               accountScope: source == .antigravity ? scope : nil, providerTime: source == .antigravity ? mtime : nil)
+        }
+    }
+
+    @Test func retainedThursdayStampRejectsFridayCopyBeforeAndAfterPeerReconnects() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let old = HistoryLedger.date(friday - 1), now = HistoryLedger.date(friday + 120_000)
+        let thursday = HistoryCollector(fixtureDirectory: directory, reader: reader([row(id, stamp: friday - 100, tokens: 32)], friday - 1, daily: true))
+        try await thursday.refresh(host: .local, now: old)
+        let copied = HistoryCollector(fixtureDirectory: directory, reader: reader([row(id, stamp: friday + 10, tokens: 32),
+                                        row(other, stamp: friday + 20, tokens: 7)], friday + 90_000, daily: true, scope: id))
+        try await copied.refresh(host: .peer1, now: now)
+        let atRollover = try #require(await copied.workAntigravityWeek(now: now))
+        #expect(atRollover.tokens == 7 && atRollover.conflictedRequests == 1)
+        let sleeping = HistoryCollector(fixtureDirectory: directory) { _, _, _, _, _, _, _, _ in throw HistoryError.sourceUnavailable }
+        await #expect(throws: HistoryError.self) { try await sleeping.refresh(host: .local, now: now) }
+        let afterFailure = try #require(await sleeping.workAntigravityWeek(now: now))
+        #expect(afterFailure.tokens == 7 && afterFailure.conflictedRequests == 1)
+        let truncated = HistoryCollector(fixtureDirectory: directory, reader: reader([], friday + 100_000, daily: true, scope: id))
+        try await truncated.refresh(host: .local, now: now)
+        let restarted = HistoryCollector(fixtureDirectory: directory, reader: reader([], friday + 110_000))
+        let afterRescan = try #require(await restarted.workAntigravityWeek(now: now))
+        #expect(afterRescan.tokens == 7 && afterRescan.conflictedRequests == 1)
+
+        let afterRetention = friday + 35 * HistoryLedger.day
+        let fresh = HistoryCollector(fixtureDirectory: directory, reader: reader([row(id, stamp: afterRetention + 1, tokens: 32)], afterRetention + 1000, daily: true, scope: id))
+        try await fresh.refresh(host: .peer1, now: HistoryLedger.date(afterRetention + 1100))
+        let expired = try #require(await fresh.workAntigravityWeek(now: HistoryLedger.date(afterRetention + 1100)))
+        #expect(expired.tokens == 32 && expired.conflictedRequests == 0)
+    }
+
+    @Test func offlineClockJumpPreservesVerifiedWeekAndWeeklyOnlySourceIsReachable() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let mtime = friday + 1000, now = HistoryLedger.date(mtime + 100)
+        let source = HistoryCollector(fixtureDirectory: directory, reader: reader([row(id, stamp: mtime, tokens: 75)], mtime))
+        do { try await source.refresh(host: .peer1, now: now) }
+        catch { Issue.record("A successful work-only host reported failure: \(error)") }
+        #expect(await source.lastSuccess(host: .peer1) == HistoryLedger.date(mtime))
+        #expect(await source.reports(now: now).allSatisfy { $0.totalRequests == 0 && $0.accounts.isEmpty })
+        let offline = HistoryCollector(fixtureDirectory: directory) { _, _, _, _, _, _, _, _ in throw HistoryError.sourceUnavailable }
+        for direction in [-1.0, 1.0] {
+            await #expect(throws: HistoryError.self) {
+                try await offline.refresh(host: .peer1, now: now.addingTimeInterval(direction * 7 * 86_400))
+            }
+            let restored = HistoryCollector(fixtureDirectory: directory, reader: reader([], mtime))
+            #expect(await restored.workAntigravityWeek(now: now)?.tokens == 75)
+        }
+        let later = mtime + 120_000
+        let next = HistoryCollector(fixtureDirectory: directory, reader: reader([row(other, stamp: later, tokens: 11)], later))
+        try await next.refresh(host: .local, now: HistoryLedger.date(later))
+        let backedUp = try #require(await next.cachedWorkWeekForDisplay(now: now))
+        let saved = try JSONDecoder().decode(WorkAntigravityWeek.self, from: JSONEncoder().encode(backedUp))
+        #expect(saved.reading(at: now)?.tokens == 75)
+        #expect(saved.reading(at: HistoryLedger.date(later))?.tokens == 86)
+        #expect(saved.reading(at: saved.end) == nil)
+        var suspended = HistoryLedger()
+        suspended.workAccessSuspended = true
+        let peerData = try Data(contentsOf: directory.appendingPathComponent(HistoryHosts.fixturePeers.ledgerName(for: .peer1)))
+        let peer = try PropertyListDecoder().decode(HistoryLedger.self, from: peerData)
+        let beforeFirst = try #require(WorkAntigravityWeek.report([.peer2: suspended, .peer1: peer], now: now)?
+            .reading(at: HistoryLedger.date(friday)))
+        #expect(beforeFirst.tokens == nil && beforeFirst.coverage.first { $0.host == .peer2 }?.note != nil)
+        #expect(beforeFirst.coverage.first { $0.host == .peer1 }?.observedAt == nil)
+    }
+
+    @Test func priceOnlyResolvedModelsAfterMergingWorkRequests() throws {
+        let now = HistoryLedger.date(friday + 120_000)
+        let period = WorkAntigravityWeek.range(containing: now)
+        let date = now.addingTimeInterval(-120)
+        var flat = ["input_cost_per_token": 3e-6, "cache_read_input_token_cost": 0.15e-6,
+                    "output_cost_per_token": 15e-6]
+        var rates = HistoryRates(fetchedAt: date, models: ["vertex_ai/gemini-2.5-pro": flat])
+        let old = UsageEvent(id: id, stamp: friday, account: "work", usage: [1_000_000,2_000_000,0,0,100_000,50_000],
+                             grokModel: nil, grokBot: nil, aliases: [id])
+        var priced = old
+        priced.model = "gemini-2.5-pro"
+        let unpriced = row(other, stamp: friday + 1, tokens: 75)
+        func host(_ rows: [UsageEvent], evidence: [WorkWeekAliasEvidence] = []) -> HistoryLedger {
+            var ledger = HistoryLedger()
+            ledger.workAntigravity = WorkWeekSlice(start: friday, observedAt: now, checkedAt: now, available: true,
+                                                   requests: WorkWeekRequests(rows: rows, evidence: evidence))
+            return ledger
+        }
+        let legacy = host([old, unpriced])
+        let book = host([priced])
+        let both: [HostID: HistoryLedger] = [.peer1: legacy, .local: book]
+        #expect(priced.isValid(source: .antigravity, range: period))
+        #expect(try #require(legacy.workAntigravity).isValid)
+        let result = try #require(WorkAntigravityWeek.report(both, now: now, rates: rates))
+        #expect(abs(try #require(result.estimatedSpendUSD) - 4.8) < 1e-9)
+        #expect(abs(try #require(result.estimatedRemainingUSD(budgetUSD: 100)) - 95.2) < 1e-9)
+        for invalidBudget: Double? in [nil, 0, -1, .infinity, .nan] {
+            #expect(result.estimatedRemainingUSD(budgetUSD: invalidBudget) == nil)
+        }
+        #expect(result.pricedRequests == 1 && result.requestCount == 2 && result.pricingDate == date)
+        #expect(result.tokens == 3_100_075 && result.contributingHosts == 2)
+        let decoded = try JSONDecoder().decode(WorkAntigravityWeek.self, from: JSONEncoder().encode(result))
+        #expect(decoded.estimatedRemainingUSD(budgetUSD: 100) == result.estimatedRemainingUSD(budgetUSD: 100) && decoded.pricedRequests == 1)
+        #expect(result.reading(at: result.end) == nil)
+        #expect(WorkAntigravityWeek.report([.peer1: legacy], now: now, rates: rates)?.estimatedRemainingUSD(budgetUSD: 100) == nil)
+
+        let supplement = WorkWeekAliasEvidence(aliases: [id], usage: old.usage, model: priced.model)
+        let bridged = try #require(WorkAntigravityWeek.report([.peer1: legacy, .peer2: host([], evidence: [supplement])],
+                                                               now: now, rates: rates))
+        #expect(bridged.estimatedSpendUSD == result.estimatedSpendUSD && bridged.contributingHosts == 2)
+        var flash = priced
+        flash.model = "gemini-2.5-flash"
+        let ambiguous = host([priced, flash])
+        let saved = try PropertyListDecoder().decode(HistoryLedger.self, from: PropertyListEncoder().encode(ambiguous))
+        let conflict = try #require(WorkAntigravityWeek.report([.peer1: saved, .local: book], now: now, rates: rates))
+        #expect(conflict.tokens == old.tokenCount && conflict.estimatedSpendUSD == nil && conflict.pricedRequests == 0)
+        var invalid = priced
+        invalid.model = "gemini-2.5-pro-private-account"
+        #expect(!invalid.isValid(source: .antigravity, range: period))
+        #expect(WorkWeekRequests(rows: [old], outsideAliases: [id]).rows.isEmpty)
+
+        flat["output_cost_per_token_above_200k_tokens"] = 30e-6
+        rates.models["vertex_ai/gemini-2.5-pro"] = flat
+        #expect(rates.estimateWorkRequest(priced) == nil)
+        flat["input_cost_per_token_above_200k_tokens"] = 6e-6
+        rates.models["vertex_ai/gemini-2.5-pro"] = flat
+        #expect(rates.estimateWorkRequest(priced) == nil) // Cached inputs have no matching long-context price yet.
+        flat["cache_read_input_token_cost_above_200k_tokens"] = 0.3e-6
+        rates.models["vertex_ai/gemini-2.5-pro"] = flat
+        #expect(abs(try #require(rates.estimateWorkRequest(priced)) - 9.6) < 1e-9)
+        let boundary = UsageEvent(id: id, stamp: friday, account: "work", usage: [200_000,0,0,0,0,0],
+                                  model: priced.model, grokModel: nil, grokBot: nil, aliases: [id])
+        #expect(abs(try #require(rates.estimateWorkRequest(boundary)) - 0.6) < 1e-9)
+        let withWrites = UsageEvent(id: id, stamp: friday, account: "work", usage: [0,0,10_000,0,100_000,50_000],
+                                    model: priced.model, grokModel: nil, grokBot: nil, aliases: [id])
+        #expect(rates.estimateWorkRequest(withWrites) == nil)
+        flat["cache_creation_input_token_cost"] = 3.75e-6
+        flat["output_cost_per_reasoning_token"] = 20e-6
+        rates.models["vertex_ai/gemini-2.5-pro"] = flat
+        #expect(abs(try #require(rates.estimateWorkRequest(withWrites)) - 1.5375) < 1e-9)
+        rates.fetchedAt = nil
+        #expect(rates.estimateWorkRequest(priced) == nil)
+    }
+}

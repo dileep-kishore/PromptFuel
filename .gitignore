@@ -1,0 +1,14 @@
+.build/
+.swiftpm/
+dist/
+.DS_Store
+xcuserdata/
+*.xcuserstate
+__pycache__/
+.ruff_cache/
+.env
+.env.*
+*.p12
+*.pfx
+*.keychain*
+docs/drafts/
