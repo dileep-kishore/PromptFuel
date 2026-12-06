@@ -9,6 +9,11 @@ struct HistoryRates {
 
     func needsReload(at now: Date) -> Bool { readAt.map { now.timeIntervalSince($0) > 3600 } ?? true }
 
+    static func workModelKey(_ name: String) -> String {
+        let digest = SHA256.hash(data: Data(("vertex_ai/" + name).utf8))
+        return "sha256:" + digest.map { String(format: "%02x", $0) }.joined()
+    }
+
     static func load(now: Date, file override: URL? = nil) -> Self {
         let file = override ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".t3/userdata/usage-model-rates.json")
         var result = Self(readAt: now)
@@ -17,6 +22,7 @@ struct HistoryRates {
               let fetched = root["fetchedAtMs"] as? Double, fetched.isFinite, fetched > 0,
               let catalog = root["document"] as? [String: Any] else { return result }
         result.fetchedAt = Date(timeIntervalSince1970: fetched/1000)
+        var effortVariants: [String: [[String:Double]]] = [:]
         for (model,value) in catalog {
             guard model.hasPrefix("vertex_ai/gemini-") || model.hasPrefix("vertex_ai/claude-") ||
                     model.hasPrefix("claude-") || model.hasPrefix("anthropic/claude-") || model.hasPrefix("openai/") ||
@@ -28,11 +34,25 @@ struct HistoryRates {
                       n.doubleValue.isFinite, n.doubleValue >= 0, n.doubleValue <= 1 else { continue }
                 rates[key] = n.doubleValue
             }
-            if model.hasPrefix("vertex_ai/"), !UsageEvent.validWorkModel(String(model.dropFirst("vertex_ai/".count)), unavailable: nil) {
-                let digest = SHA256.hash(data: Data(model.utf8)).map { String(format: "%02x", $0) }.joined()
-                result.models["vertex_ai/sha256:" + digest] = rates
-            } else {
-                result.models[model] = rates
+            if model.hasPrefix("vertex_ai/") {
+                let name = String(model.dropFirst("vertex_ai/".count))
+                // The projector drops T3 effort labels. A distinctly priced literal SKU would make that base key ambiguous.
+                let base = name.replacingOccurrences(of: #"(?:-(?:extra-low|low|medium|high|tiered|control|thinking|agent|orchestrator|trial|n|r))+\z"#,
+                                                     with: "", options: .regularExpression)
+                if base != name {
+                    let canonical = base == "gemini-3-flash" ? "gemini-3-flash-preview" : base
+                    effortVariants[canonical, default: []].append(rates)
+                }
+                result.models["vertex_ai/" + workModelKey(name)] = rates
+                guard UsageEvent.isPublicWorkModel(name) else { continue }
+            }
+            result.models[model] = rates
+        }
+        for (name, variants) in effortVariants {
+            let key = "vertex_ai/" + workModelKey(name)
+            if let baseRates = result.models[key], variants.contains(where: { $0 != baseRates }) {
+                result.models.removeValue(forKey: key)
+                result.models.removeValue(forKey: "vertex_ai/" + name)
             }
         }
         return result

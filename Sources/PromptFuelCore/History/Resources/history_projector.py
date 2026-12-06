@@ -43,7 +43,7 @@ AG_RATE_MODEL = re.compile(
     re.ASCII,
 )
 AG_RATE_SUFFIX = re.compile(
-    r"-(?:extra-low|low|medium|high|tiered|control|thinking|agent|orchestrator|trial|n|r)\Z"
+    r"(?:-(?:extra-low|low|medium|high|tiered|control|thinking|agent|orchestrator|trial|n|r))+\Z"
 )
 UNSUPPORTED_WORK_MODEL = "unsupported"
 EPOCH = dt.datetime(1970, 1, 1, tzinfo=UTC)
@@ -896,7 +896,7 @@ def work_rate_model(candidate: list, strings: list) -> str | None:
         model = "gemini-3-flash-preview"
     if AG_RATE_MODEL.fullmatch(model):
         return model
-    if len(model) <= 80 and re.fullmatch(r"(?:gemini|claude)-[a-z0-9]+(?:[.-][a-z0-9]+)*", model):
+    if len(model) <= 80 and re.fullmatch(r"(?:gemini|claude)-[A-Za-z0-9]+(?:[.@_-][A-Za-z0-9]+)*", model):
         # The collecting Mac can look up its Vertex rate without receiving a private model name.
         return "sha256:" + hashlib.sha256(("vertex_ai/" + model).encode("ascii")).hexdigest()
     return UNSUPPORTED_WORK_MODEL

@@ -212,7 +212,11 @@ struct WorkWeekRequests: Codable {
             for update in counts.dropFirst() {
                 for index in usage.indices { usage[index] = max(usage[index], update[index]) }
             }
-            let models = Set(copies.compactMap(\.model) + extra.compactMap(\.model))
+            var models = Set(copies.compactMap(\.model) + extra.compactMap(\.model))
+            // A retained fingerprint and a newer public name can identify the same model.
+            if models.count == 2, let name = models.first(where: { !$0.hasPrefix("sha256:") }) {
+                models.remove(HistoryRates.workModelKey(name))
+            }
             let conflict = models.count > 1 || copies.contains { $0.pricingUnavailable == true } ||
                 extra.contains { $0.pricingUnavailable == true }
             let model = conflict ? nil : models.first

@@ -124,6 +124,8 @@ class WorkAntigravityProjection(unittest.TestCase):
                                 "gemini-2.5-flash",
                                 "claude-opus-4-5",
                                 "gemini-2.5-secret",
+                                "gemini-2.5-secret-thinking-high",
+                                "claude-Secret_Test@20250101",
                             ],
                             "databases": databases,
                         }
@@ -210,6 +212,12 @@ class WorkAntigravityProjection(unittest.TestCase):
             lookup = hashlib.sha256(b"vertex_ai/gemini-2.5-secret").hexdigest()
             self.assertEqual(private_row["model"], "sha256:" + lookup)
             self.assertEqual(private_row["usage"], priced["usage"])
+            save([row(start, 2, [a], model=7, model_quality=4),
+                  row(start, 1, [a, b], model=8, model_quality=4)])
+            self.assertEqual(project()["rows"][0]["model"], "sha256:" + lookup)
+            save([row(start, 2, [b], model=9, model_quality=4)])
+            dated = hashlib.sha256(b"vertex_ai/claude-Secret_Test@20250101").hexdigest()
+            self.assertEqual(project()["rows"][0]["model"], "sha256:" + dated)
             save([effort])
             self.assertEqual(project()["aliasEvidence"][0]["model"], "gemini-2.5-pro")
             for index in (5, 7):

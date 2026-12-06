@@ -140,7 +140,7 @@ import Testing
         let catalogURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: catalogURL) }
         let catalog: [String: Any] = ["fetchedAtMs": date.timeIntervalSince1970 * 1000,
-                                      "document": ["vertex_ai/gemini-2.5-secret": flat]]
+                                      "document": ["vertex_ai/gemini-2.5-secret": flat, "vertex_ai/gemini-2.5-pro": flat]]
         try JSONSerialization.data(withJSONObject: catalog).write(to: catalogURL)
         let privateRates = HistoryRates.load(now: now, file: catalogURL)
         let privateWeek = try #require(WorkAntigravityWeek.report([.local: host([catalogRow, unpriced])],
@@ -148,6 +148,17 @@ import Testing
         #expect(privateWeek.estimatedSpendUSD == result.estimatedSpendUSD)
         #expect(privateWeek.estimatedRemainingUSD(budgetUSD: 100) == result.estimatedRemainingUSD(budgetUSD: 100))
         #expect(privateWeek.pricedRequests == 1 && privateWeek.tokens == result.tokens)
+        var earlierCopy = priced
+        earlierCopy.model = "sha256:a26a559287a72ad04e1e46c0acedfc9456131cee3d2ee731ffe9ac28e6134ca4"
+        #expect(privateRates.estimateWorkRequest(earlierCopy) == privateRates.estimateWorkRequest(priced))
+        let mixedWeek = try #require(WorkAntigravityWeek.report([.local: host([earlierCopy]), .peer1: book],
+                                                                now: now, rates: privateRates))
+        #expect(mixedWeek.requestCount == 1 && mixedWeek.pricedRequests == 1 && mixedWeek.estimatedSpendUSD == result.estimatedSpendUSD)
+        let ambiguousCatalog: [String:Any] = ["fetchedAtMs": date.timeIntervalSince1970 * 1000,
+            "document": ["vertex_ai/gemini-2.5-secret": flat,
+                         "vertex_ai/gemini-2.5-secret-thinking": ["input_cost_per_token": 9e-6]]]
+        try JSONSerialization.data(withJSONObject: ambiguousCatalog).write(to: catalogURL)
+        #expect(HistoryRates.load(now: now, file: catalogURL).estimateWorkRequest(catalogRow) == nil)
         #expect(WorkWeekRequests(rows: [old], outsideAliases: [id]).rows.isEmpty)
 
         flat["output_cost_per_token_above_200k_tokens"] = 30e-6
