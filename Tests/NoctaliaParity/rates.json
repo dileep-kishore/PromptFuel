@@ -1,0 +1,5 @@
+{
+  "gpt-5": {
+    "input_cost_per_token": 0.125
+  }
+}

@@ -1,4 +1,5 @@
 import Foundation
+#if canImport(Security)
 import LocalAuthentication
 import Security
 
@@ -69,10 +70,6 @@ public enum BillingCredentials {
         return data
     }
 
-    static func isValid(_ key: String) -> Bool {
-        (1...4096).contains(key.utf8.count) && key.utf8.allSatisfy { (33...126).contains($0) }
-    }
-
     static func query(_ provider: BillingID) -> [String: Any] {
         let context = LAContext()
         context.interactionNotAllowed = true
@@ -111,5 +108,12 @@ public enum BillingCredentials {
         guard status == errSecSuccess else {
             throw SourceFailure.unavailable("PromptFuel could not access its billing item in Keychain (\(status)). Check your login keychain and saved credential.")
         }
+    }
+}
+#endif
+
+extension BillingCredentials {
+    static func isValid(_ key: String) -> Bool {
+        (1...4096).contains(key.utf8.count) && key.utf8.allSatisfy { (33...126).contains($0) }
     }
 }

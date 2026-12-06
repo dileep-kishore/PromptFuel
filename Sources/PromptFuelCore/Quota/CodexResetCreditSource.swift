@@ -3,7 +3,7 @@ import Foundation
 struct CodexResetCreditSource {
     let home: URL
     let bindings: QuotaBindings
-    let writerInstalledAt: Date?
+    let writer: @Sendable () -> QuotaWriter
 
     private struct Selection: Equatable {
         let instance: String
@@ -27,12 +27,15 @@ struct CodexResetCreditSource {
         let identity = selected.owner.digest
         let bound = try bindings.existing(account, matches: identity)
         guard bound == true || (bound == nil && bindings.allowEnrollment) else { return nil }
-        let prior = bound == true && previous?.identity == identity ? previous : nil
+        let currentWriter = writer()
+        if case .linuxBlocked = currentWriter { return nil }
+        let mayKeep = currentWriter.acceptsPrevious(source: previous?.source, observedAt: previous?.observedAt, now: now)
+        let prior = bound == true && previous?.identity == identity && mayKeep ? previous : nil
 
         let cache = home.appendingPathComponent(".t3/caches").appendingPathComponent(selected.instance + ".json")
         let snapshot = try? QuotaFile.decode(T3QuotaSnapshot.self, at: cache, maximum: 4 << 20)
         let check = CodexQuotaCheck(snapshot: snapshot, instance: selected.instance, driver: "codex", owner: selected.owner,
-                                   writerInstalledAt: writerInstalledAt, now: now)
+                                   writer: currentWriter, now: now)
         var t3: ResetCreditReading?
         switch check {
         case .denied: return nil
@@ -42,7 +45,7 @@ struct CodexResetCreditSource {
                                     inventory: limits.resetCredits?.inventory ?? .notReported)
         }
         var current = t3
-        if current == nil || current?.inventory == .notReported {
+        if currentWriter.usesMacSources && (current == nil || current?.inventory == .notReported) {
             let path = home.appendingPathComponent("Library/Application Support/CodexBar/codex-account-snapshots.json")
             let file = try? QuotaFile.decode(CodexBarProfileQuota.self, at: path, maximum: 4 << 20)
             if var fallback = file?.credits(for: selected.owner, now: now) {
@@ -51,9 +54,9 @@ struct CodexResetCreditSource {
             }
         }
 
-        guard selection(account) == selected else { return nil }
+        guard selection(account) == selected, currentWriter.usesMacSources || writer() == currentWriter else { return nil }
         guard let current else {
-            guard bound == true else { return nil }
+            guard bound == true, mayKeep else { return nil }
             if var prior { prior.cached = true; return prior }
             throw SourceFailure.unavailable("Waiting for a verified Codex reset credit observation.")
         }

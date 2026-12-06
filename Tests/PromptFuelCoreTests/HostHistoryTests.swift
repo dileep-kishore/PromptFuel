@@ -1,7 +1,15 @@
 import Foundation
-import os
 import Testing
 @testable import PromptFuelCore
+
+private final class FixtureValue<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Value
+    init(_ value: Value) { self.value = value }
+    func withLock<Result>(_ body: (inout Value) -> Result) -> Result {
+        lock.withLock { body(&value) }
+    }
+}
 
 extension HistoryHosts {
     static var fixturePeers: Self { Self(peer1: "example-one", peer2: "example-two") }
@@ -205,6 +213,7 @@ extension HistoryCollector {
         replacement.bind(&snapshot)
         #expect(snapshot.history.isEmpty && snapshot.statuses[HostID.peer1.rawValue] == nil)
         #expect(snapshot.statuses[HostID.local.rawValue] != nil)
+        #expect(hosts.ledgerName(for: .peer1) == "peer1-5f29e23fd38c423996bef4450ba56aa16e11f06e926ddb0828b5d9649064b9b9.plist")
         #expect(hosts.ledgerName(for: .peer1) != replacement.ledgerName(for: .peer1))
         #expect(hosts.ledgerName(for: .peer2) == replacement.ledgerName(for: .peer2))
         #expect(HistorySource(rawValue:"t3Aggregate") == nil)
@@ -256,7 +265,7 @@ extension HistoryCollector {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let file = directory.appendingPathComponent(HistoryHosts.fixturePeers.ledgerName(for: .peer1))
-        let calls = OSAllocatedUnfairLock(initialState: [HostID]())
+        let calls = FixtureValue([HostID]())
         let collector = HistoryCollector(fixtureDirectory: directory) { host, _, source, range, _, _, _, _ in
             calls.withLock { $0.append(host) }
             guard source == .codex else { throw HistoryError.sourceUnavailable }
@@ -326,7 +335,9 @@ extension HistoryCollector {
         #expect(result.coverage.first?.lastSuccess == nil && result.buckets.allSatisfy { $0.partial && $0.tokens == nil })
         #expect(result.coverage.first?.note?.contains("Unavailable this scan: claude, grok") == true)
         #expect(result.coverage.first?.note?.contains("Codex identified records only") == true)
-        let persisted = try PropertyListDecoder().decode(HistoryLedger.self, from: Data(contentsOf: directory.appendingPathComponent(HistoryHosts.fixturePeers.ledgerName(for: .peer2))))
+        let bytes = try Data(contentsOf: directory.appendingPathComponent(HistoryHosts.fixturePeers.ledgerName(for: .peer2)))
+        #expect(bytes.starts(with: "bplist00".utf8))
+        let persisted = try PropertyListDecoder().decode(HistoryLedger.self, from: bytes)
         #expect(persisted.backfills == ["codex": now] && persisted.slices.isEmpty)
         let next = persisted.range(source: .codex, now: now.addingTimeInterval(3600))
         #expect(next.upperBound - next.lowerBound == 2 * day)
@@ -574,7 +585,7 @@ extension HistoryCollector {
         defer { try? FileManager.default.removeItem(at: directory) }
         let friday = WorkAntigravityWeek.window(containing: now).end
         let jobStarted = friday.addingTimeInterval(-120)
-        let clock = OSAllocatedUnfairLock(initialState: friday.addingTimeInterval(-1))
+        let clock = FixtureValue(friday.addingTimeInterval(-1))
         let collector = HistoryCollector(fixtureDirectory: directory, observationDate: { clock.withLock { $0 } }) {
             host, _, source, range, _, _, _, _ in
             if source == .antigravity { clock.withLock { $0 = friday.addingTimeInterval(2) } }

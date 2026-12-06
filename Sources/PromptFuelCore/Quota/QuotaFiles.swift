@@ -1,5 +1,8 @@
-import CryptoKit
+#if os(Linux)
+import Glibc
+#else
 import Darwin
+#endif
 import Foundation
 
 enum QuotaFile {
@@ -29,8 +32,7 @@ struct QuotaIdentity: Equatable {
 
     var digest: String {
         let fields = [email.lowercased(), organization, subject]
-        return SHA256.hash(data: Data(fields.map { "\($0.utf8.count):\($0)" }.joined().utf8))
-            .map { String(format: "%02x", $0) }.joined()
+        return PromptFuelDigest.sha256(Data(fields.map { "\($0.utf8.count):\($0)" }.joined().utf8))
     }
 
     static func codex(profile: URL) throws -> Self {
@@ -86,7 +88,7 @@ struct QuotaBindings {
         defer { try? FileManager.default.removeItem(at: staged) }
         guard chmod(staged.path, 0o600) == 0 else { throw CocoaError(.fileWriteNoPermission) }
         // Publish a complete binding once, including when two launches enroll the same account.
-        guard Darwin.link(staged.path, file.path) == 0 || errno == EEXIST else { throw CocoaError(.fileWriteUnknown) }
+        guard link(staged.path, file.path) == 0 || errno == EEXIST else { throw CocoaError(.fileWriteUnknown) }
         return try existing(id, matches: digest) == true
     }
 }
@@ -137,14 +139,18 @@ struct QuotaSettings: Decodable {
     var providerInstances: [String: QuotaInstance]
 
     func selected(_ account: AccountID, home: URL) -> (id: String, row: QuotaInstance)? {
+        // T3 serializes its default home as either a missing or a blank path.
+        func usesDefault(_ path: String?) -> Bool {
+            path?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true
+        }
         let matches = providerInstances.filter { id, row in
             guard !id.isEmpty, id.utf8.count <= 96,
                   id.utf8.allSatisfy({ (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || [45,95].contains($0) }) else { return false }
             switch account {
             case .claudeWork:
-                return id == "claudeAgent" && row.driver == "claudeAgent" && row.config?.configDir == nil && row.config?.homePath == nil
+                return id == "claudeAgent" && row.driver == "claudeAgent" && usesDefault(row.config?.configDir) && usesDefault(row.config?.homePath)
             case .codexPersonal:
-                return id == "codex" && row.driver == "codex" && row.config?.shadowHomePath == nil && row.config?.homePath == nil
+                return id == "codex" && row.driver == "codex" && usesDefault(row.config?.shadowHomePath) && usesDefault(row.config?.homePath)
             case .codexWork:
                 guard row.driver == "codex", id != "codex", let path = row.config?.shadowHomePath else { return false }
                 let absolute = path.hasPrefix("~/") ? home.appendingPathComponent(String(path.dropFirst(2))) : URL(fileURLWithPath: path)

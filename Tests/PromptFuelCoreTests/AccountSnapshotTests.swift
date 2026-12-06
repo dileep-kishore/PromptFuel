@@ -6,7 +6,7 @@ import Testing
     private static let version = "0.1.14-nightly.20261205.5772"
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private struct Files {
+    struct Files {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         var bindings: URL { root.appendingPathComponent("app/QuotaIdentities") }
         func collector(_ version: String = AccountSnapshotTests.version) -> QuotaCollector {
@@ -22,7 +22,7 @@ import Testing
             try json(["providerInstances": [
                 "codex": ["driver":"codex","usageAccess":"allowed"],
                 "codex_w":["driver":"codex","usageAccess":"allowed","config":["shadowHomePath":"~/.codex_work"]],
-                "claudeAgent":["driver":"claudeAgent","usageAccess":"allowed"],
+                "claudeAgent":["driver":"claudeAgent","usageAccess":"allowed","config":["homePath":""]],
                 "antigravity":["driver":"antigravity","usageAccess":"allowed","config":["authMethod":"oauth-business"]],
                 "antigravity_p":["driver":"antigravity","displayName":"Antigravity - Personal","enabled":false,"usageAccess":"allowed"],
                 "cursor":["driver":"cursor","usageAccess":"allowed"]
@@ -295,6 +295,10 @@ import Testing
         #expect(try await collector.read(.claudeWork,now:now).state == .unavailable)
         try f.claude(org:"two",subject:"beta",owner:"beta",at:now)
         #expect(try await f.collector().read(.claudeWork,now:now).state == .unavailable)
+        try f.claude(org:"one",subject:"alpha",owner:"alpha",at:now)
+        try f.json(["providerInstances":["claudeAgent":["driver":"claudeAgent","usageAccess":"allowed",
+                                                       "config":["homePath":"/other-profile"]]]], ".t3/userdata/settings.json")
+        #expect(try await collector.read(.claudeWork,now:now).state == .unavailable)
     }
 
     @Test func transientAndUnownedT3ReadingsDifferFromAccountBoundSavedSnapshot() async throws {

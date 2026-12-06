@@ -1,4 +1,17 @@
+#if os(Linux)
+import Glibc
+import CPOSIXLinux
+private typealias Child = pf_process
+private let closeFD = Glibc.close
+private let makePipe = pf_cloexec_pipe
+private let writeInput = pf_pipe_write
+#else
 import Darwin
+private typealias Child = pid_t
+private let closeFD = Darwin.close
+private let makePipe = Darwin.pipe
+private let writeInput = Darwin.write
+#endif
 import Foundation
 
 public struct ProcessOutput: Sendable {
@@ -34,11 +47,11 @@ public enum ProcessRunner {
                     continuation.resume(with: Result {
                         try cancellation.check(until: deadline)
                         let channels = try Channels()
-                        let pid = try launch(executable.path, arguments, environment, channels)
-                        defer { cleanUp(group: pid) }
+                        let child = try launch(executable.path, arguments, environment, channels)
+                        defer { cleanUp(child) }
                         channels.closeChildEnds()
                         return try channels.communicate(
-                            with: pid, input: input ?? Data(), limit: maxOutput,
+                            with: child, input: input ?? Data(), limit: maxOutput,
                             deadline: deadline, cancellation: cancellation)
                     })
                 }
@@ -50,14 +63,30 @@ public enum ProcessRunner {
         let inherited = ProcessInfo.processInfo.environment
         let allowed = ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "SSH_AUTH_SOCK"]
         var env = inherited.filter { allowed.contains($0.key) || $0.key.hasPrefix("LC_") }
+#if os(Linux)
+        env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
+#else
         env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin"
+#endif
         return env
     }
 
-    // Darwin spawn flags and group setup follow CodexBar's SpawnedProcessGroup (MIT).
     private static func launch(
         _ binary: String, _ args: [String], _ env: [String: String], _ channels: Channels
-    ) throws -> pid_t {
+    ) throws -> Child {
+        var argv: [UnsafeMutablePointer<CChar>?] = ([binary] + args).map { strdup($0) }
+        var envp: [UnsafeMutablePointer<CChar>?] = env.map { strdup("\($0.key)=\($0.value)") }
+        defer { for string in argv + envp { free(string) } }
+        guard !argv.contains(nil), !envp.contains(nil) else { throw SourceFailure.unavailable("Out of memory.") }
+        argv.append(nil)
+        envp.append(nil)
+#if os(Linux)
+        var child = Child()
+        try check(pf_spawn(binary, argv, envp, channels.stdin.reader.fd, channels.stdout.writer.fd,
+                           channels.stderr.writer.fd, &child))
+        return child
+#else
+        // Darwin spawn flags and group setup follow CodexBar's SpawnedProcessGroup (MIT).
         var actions: posix_spawn_file_actions_t?
         var attributes: posix_spawnattr_t?
         try check(posix_spawn_file_actions_init(&actions))
@@ -74,22 +103,24 @@ public enum ProcessRunner {
         try check(posix_spawnattr_setpgroup(&attributes, 0))
         try check(posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_CLOEXEC_DEFAULT)))
 
-        var argv: [UnsafeMutablePointer<CChar>?] = ([binary] + args).map { strdup($0) }
-        var envp: [UnsafeMutablePointer<CChar>?] = env.map { strdup("\($0.key)=\($0.value)") }
-        defer { for string in argv + envp { free(string) } }
-        guard !argv.contains(nil), !envp.contains(nil) else { throw SourceFailure.unavailable("Out of memory.") }
-        argv.append(nil)
-        envp.append(nil)
         var pid: pid_t = 0
         try check(posix_spawn(&pid, binary, &actions, &attributes, argv, envp))
         return pid
+#endif
     }
 
     private static func check(_ status: Int32) throws {
         guard status == 0 else { throw SourceFailure.unavailable("Subprocess setup failed (\(status)).") }
     }
 
-    private static func cleanUp(group pid: pid_t) {
+    private static func cleanUp(_ child: Child) {
+#if os(Linux)
+        // Closing the socket also works when the kernel closes all FDs after forced helper loss.
+        _ = closeFD(child.control)
+        let pid = child.supervisor
+        var result: Int32
+#else
+        let pid = child
         // The unreaped leader reserves its PID, including when a descendant holds a pipe open.
         var info = siginfo_t()
         var result: Int32
@@ -97,6 +128,7 @@ public enum ProcessRunner {
         while result < 0 && errno == EINTR
         guard result == 0, pid > 1 else { return }
         kill(-pid, SIGKILL)
+#endif
         var status: Int32 = 0
         for _ in 0..<20 {
             result = waitpid(pid, &status, WNOHANG)
@@ -126,7 +158,7 @@ private final class Descriptor {
     init(_ fd: Int32) { self.fd = fd }
     deinit { close() }
     func close() {
-        if fd >= 0 { Darwin.close(fd); fd = -1 }
+        if fd >= 0 { _ = closeFD(fd); fd = -1 }
     }
     func nonblocking() throws {
         let flags = fcntl(fd, F_GETFL)
@@ -141,8 +173,8 @@ private struct PipePair {
     let writer: Descriptor
     init() throws {
         var fds = [Int32](repeating: -1, count: 2)
-        guard Darwin.pipe(&fds) == 0 else { throw SourceFailure.unavailable("Unable to open subprocess pipes.") }
-        defer { for fd in fds { Darwin.close(fd) } }
+        guard makePipe(&fds) == 0 else { throw SourceFailure.unavailable("Unable to open subprocess pipes.") }
+        defer { for fd in fds { _ = closeFD(fd) } }
         // Reserve descriptors above stdio even when the GUI host launched with a standard stream closed.
         let readFD = fcntl(fds[0], F_DUPFD_CLOEXEC, 3)
         guard readFD >= 0 else { throw SourceFailure.unavailable("Unable to reserve subprocess pipe.") }
@@ -165,9 +197,11 @@ private final class Channels {
         try stdin.writer.nonblocking()
         try stdout.reader.nonblocking()
         try stderr.reader.nonblocking()
+#if !os(Linux)
         guard fcntl(stdin.writer.fd, F_SETNOSIGPIPE, 1) == 0 else {
             throw SourceFailure.unavailable("Unable to protect subprocess input.")
         }
+#endif
     }
 
     func closeChildEnds() {
@@ -177,7 +211,7 @@ private final class Channels {
     }
 
     func communicate(
-        with pid: pid_t, input: Data, limit: Int, deadline: TimeInterval, cancellation: CancellationFlag
+        with child: Child, input: Data, limit: Int, deadline: TimeInterval, cancellation: CancellationFlag
     ) throws -> ProcessOutput {
         var output = Data(), errors = Data()
         var written = 0
@@ -185,13 +219,26 @@ private final class Channels {
         if input.isEmpty { stdin.writer.close() }
         while true {
             try cancellation.check(until: deadline)
+            var commandStatus: Int32?
+#if os(Linux)
+            var status: Int32 = 0
+            switch pf_status(child.control, &status) {
+            case 1: commandStatus = status
+            case 0: break
+            default: throw SourceFailure.unavailable("Subprocess exit status unavailable.")
+            }
+#else
+            let pid = child
             var info = siginfo_t()
             if waitid(P_PID, id_t(pid), &info, WEXITED | WNOHANG | WNOWAIT) == -1 {
                 if errno == EINTR { continue }
                 throw SourceFailure.unavailable("Subprocess exit status unavailable.")
             }
-            if info.si_pid == pid, stdout.reader.fd < 0, stderr.reader.fd < 0 {
-                let status = info.si_code == CLD_EXITED ? info.si_status : 128 + info.si_status
+            if info.si_pid == pid {
+                commandStatus = info.si_code == CLD_EXITED ? info.si_status : 128 + info.si_status
+            }
+#endif
+            if let status = commandStatus, stdout.reader.fd < 0, stderr.reader.fd < 0 {
                 return ProcessOutput(output: output, errorOutput: errors, status: status)
             }
             var events = [
@@ -201,14 +248,14 @@ private final class Channels {
             ]
             let remaining = deadline - ProcessInfo.processInfo.systemUptime
             let milliseconds = Int32(max(0, min(50, ceil(remaining * 1_000))))
-            let n = Darwin.poll(&events, nfds_t(events.count), milliseconds)
+            let n = poll(&events, nfds_t(events.count), milliseconds)
             if n < 0 {
                 if errno == EINTR { continue }
                 throw SourceFailure.unavailable("Unable to monitor subprocess pipes.")
             }
             if events[0].revents != 0 {
                 let count = input.withUnsafeBytes {
-                    Darwin.write(stdin.writer.fd, $0.baseAddress!.advanced(by: written), min(input.count - written, buffer.count))
+                    writeInput(stdin.writer.fd, $0.baseAddress!.advanced(by: written), min(input.count - written, buffer.count))
                 }
                 if count > 0 { written += count }
                 if written == input.count || (count < 0 && errno == EPIPE) { stdin.writer.close() }
@@ -220,7 +267,7 @@ private final class Channels {
     }
 
     private func drain(_ source: Descriptor, into data: inout Data, buffer: inout [UInt8], limit: Int) throws {
-        let length = buffer.withUnsafeMutableBytes { Darwin.read(source.fd, $0.baseAddress, $0.count) }
+        let length = buffer.withUnsafeMutableBytes { read(source.fd, $0.baseAddress, $0.count) }
         if length == 0 { source.close(); return }
         if length < 0 {
             if errno == EINTR || errno == EAGAIN { return }

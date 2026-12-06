@@ -1,4 +1,4 @@
-import CryptoKit
+import CoreFoundation
 import Foundation
 
 /// Every host in a report is priced against the same local T3 catalog, at the rates in that snapshot.
@@ -10,12 +10,11 @@ struct HistoryRates {
     func needsReload(at now: Date) -> Bool { readAt.map { now.timeIntervalSince($0) > 3600 } ?? true }
 
     static func workModelKey(_ name: String) -> String {
-        let digest = SHA256.hash(data: Data(("vertex_ai/" + name).utf8))
-        return "sha256:" + digest.map { String(format: "%02x", $0) }.joined()
+        "sha256:" + PromptFuelDigest.sha256(Data(("vertex_ai/" + name).utf8))
     }
 
     static func load(now: Date, file override: URL? = nil) -> Self {
-        let file = override ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".t3/userdata/usage-model-rates.json")
+        let file = override ?? PromptFuelPaths.homeDirectory.appendingPathComponent(".t3/userdata/usage-model-rates.json")
         var result = Self(readAt: now)
         guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 32*1024*1024,
               let data = try? Data(contentsOf: file), let root = (try? JSONSerialization.jsonObject(with: data)) as? [String:Any],

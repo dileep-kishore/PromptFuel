@@ -92,6 +92,7 @@ import Testing
         #expect(!connect(scheduler, using: consent))
         try await waitUntil({ scheduler.statuses[key]?.retryAt == deadline }, "The server hold must survive the explicit read")
         #expect(!connect(scheduler, using: consent))
+        #expect(!scheduler.canConnect(key, missingBoundGrant: true))
         scheduler.refresh()
         #expect(prompts == 1)
 
@@ -103,6 +104,14 @@ import Testing
         #expect(connect(recovery) { throw SourceFailure.timeout })
         try await waitUntil({ recovery.statuses[key]?.message == SourceFailure.timeout.errorDescription }, "Expected first network failure")
         #expect(recovery.statuses[key]?.retryAt == clock.now.addingTimeInterval(123))
+        if claude {
+            let local = engine(clock)
+            local.register(key, kind: .quota) { throw SourceFailure.profileUnavailable("Claude Code version unavailable.") }
+            defer { local.stop() }
+            local.start()
+            try await waitUntil({ local.statuses[key]?.localProfileUnavailable == true }, "Local version check must finish")
+            #expect(local.canConnect(key, missingBoundGrant: true))
+        }
     }
 
     @Test func testClaudeResetCreditsConsentDefersSiblingWithoutPublishingFailure() async throws {
@@ -710,6 +719,30 @@ import Testing
         scheduler.refresh()
         try await waitUntil({ calls["held"] == 2 }, "The provider's original hold expires")
     }
+
+#if os(Linux)
+    @Test func linuxPowerReadsCpuPolicyAndThermalTrips() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        func write(_ text: String, to path: String) throws {
+            let file = root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: file)
+        }
+        let preference = "devices/system/cpu/cpufreq/policy0/energy_performance_preference"
+        let zone = "class/thermal/thermal_zone0/"
+        #expect(!LinuxPowerState.isConstrained(sysfs: root.path))
+        try write("power\n", to: preference)
+        #expect(LinuxPowerState.isConstrained(sysfs: root.path))
+        try write("performance\n", to: preference)
+        try write("hot\n", to: zone + "trip_point_0_type")
+        try write("76000\n", to: zone + "trip_point_0_temp")
+        try write("75999\n", to: zone + "temp")
+        #expect(!LinuxPowerState.isConstrained(sysfs: root.path))
+        try write("76000\n", to: zone + "temp")
+        #expect(LinuxPowerState.isConstrained(sysfs: root.path))
+    }
+#endif
 
     @Test func staleDeadlineTracksCadenceWithoutChangingObservationTime() async throws {
         let clock = Clock()

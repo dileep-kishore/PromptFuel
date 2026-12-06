@@ -1,5 +1,10 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+#if canImport(Security)
 import Security
+#endif
 import Testing
 @testable import PromptFuelCore
 
@@ -32,6 +37,7 @@ import Testing
         return (BillingCollector(fetch: { try await server.fetch($0) }, credential: { _ in key }, clock: { date }), server)
     }
 
+    #if canImport(Security)
     @Test func billingDoesNotWaitForCursorConsent() async throws {
         let entered = DispatchSemaphore(value: 0)
         let release = DispatchSemaphore(value: 0)
@@ -54,14 +60,18 @@ import Testing
         try BillingCredentials.withoutInteraction {}
     }
 
+    #endif
+
     @Test func keychainScopeAndUnconfiguredProvider() async throws {
         #expect(!BillingCredentials.isValid("a\rb"))
         #expect(!BillingCredentials.isValid(String(repeating: "x", count: 4097)))
+        #if canImport(Security)
         for id in BillingID.allCases {
             let selector = BillingCredentials.query(id)
             #expect(selector[kSecAttrAccount as String] as? String == id.rawValue)
             #expect(selector[kSecAttrService as String] as? String == "io.github.dileep-kishore.PromptFuel.billing.v1")
         }
+        #endif
         let (reader, server) = setup([], key: nil)
         for id in BillingID.allCases {
             let row = try await reader.read(id, now: now)
@@ -69,6 +79,94 @@ import Testing
         }
         #expect(await server.requests.isEmpty)
     }
+
+    #if os(Linux)
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["PROMPTFUEL_LOOPBACK_TLS"] == "1"))
+    func isolatedHTTPS() async throws {
+        let hosts = try String(contentsOfFile: "/etc/hosts", encoding: .utf8)
+        try #require(hosts == "127.0.0.1 localhost api.anthropic.com api.openai.com openrouter.ai\n")
+        let origin = "https://api.anthropic.com/api/oauth/profile"
+        func request(_ suffix: String) -> URLRequest {
+            var request = URLRequest(url: URL(string: origin + suffix)!)
+            request.setValue("Bearer ephemeral-fixture", forHTTPHeaderField: "Authorization")
+            return request
+        }
+        let success = try await BillingHTTP.fetch(request(""))
+        #expect(success.status == 200 && success.data == Data("verified".utf8))
+        let redirect = try await BillingHTTP.fetch(request("?redirect"))
+        #expect(redirect.status == 302 && redirect.data.isEmpty && redirect.retryAfter == "120")
+        do {
+            _ = try await BillingHTTP.fetch(request("?oversized"))
+            Issue.record("The transport accepted an oversized response.")
+        } catch let failure as SourceFailure {
+            #expect(failure.localizedDescription == BillingHTTP.tooLarge.localizedDescription)
+        }
+        let invalidCertificate = URLRequest(url: URL(string: "https://api.openai.com/v1/organization/costs")!)
+        await #expect(throws: SourceFailure.self) { try await BillingHTTP.fetch(invalidCertificate) }
+        let inFlight = Task { try await BillingHTTP.fetch(request("?slow")) }
+        try await Task.sleep(for: .milliseconds(100))
+        inFlight.cancel()
+        await #expect(throws: CancellationError.self) { try await inFlight.value }
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["PROMPTFUEL_PRIVATE_KEYRING_TEST"] == "1"))
+    func isolatedSecretServiceRevisions() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let root = try #require(env["HOME"])
+        try #require(root.hasPrefix("/tmp/") && env["XDG_RUNTIME_DIR"] == root + "/run")
+        try #require(env["XDG_STATE_HOME"] == root + "/state" && env["GNOME_KEYRING_CONTROL"] == root + "/run/keyring")
+        let provider = BillingID.openRouter
+        let url = PromptFuelPaths.supportDirectory.appendingPathComponent("Credentials/billing-" + provider.rawValue + ".json")
+        if env["PROMPTFUEL_KEYRING_PHASE"] == "recovered" {
+            let saved = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+            let revision = try #require(saved?["active"] as? String)
+            #expect(BillingCredentials.binding(provider) == .verified(revision))
+            try BillingCredentials.remove(provider)
+            #expect(BillingCredentials.binding(provider) == .absent)
+            #expect(try BillingCredentials.load(provider) == nil)
+            return
+        }
+        try #require(env["PROMPTFUEL_KEYRING_PHASE"] == "editing")
+        try #require(BillingCredentials.binding(provider) == .absent)
+        let key = UUID().uuidString + UUID().uuidString
+        try BillingCredentials.save(key, for: provider)
+        let first = BillingCredentials.binding(provider)
+        guard case .verified = first else { Issue.record("First revision was missing."); return }
+        #expect(try BillingCredentials.load(provider) == key)
+        let replaced = UUID().uuidString + UUID().uuidString
+        try BillingCredentials.save(replaced, for: provider)
+        let current = BillingCredentials.binding(provider)
+        guard case .verified(let revision) = current else { Issue.record("Replacement revision was missing."); return }
+        #expect(current != first)
+        #expect(try BillingCredentials.load(provider) == replaced)
+        let dialog = URL(fileURLWithPath: root).appendingPathComponent("cancel-prompt")
+        try Data("#!/bin/sh\n[ \"$1\" = --password ] && [ \"$#\" = 2 ] || exit 65\nexit 1\n".utf8).write(to: dialog)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dialog.path)
+        await #expect(throws: SourceFailure.self) { try await BillingCredentials.edit(provider, dialog: dialog) }
+        #expect(BillingCredentials.binding(provider) == current)
+
+        let metadata = try Data(contentsOf: url)
+        let text = String(decoding: metadata, as: UTF8.self)
+        #expect(!text.contains(key) && !text.contains(replaced) && text.contains(revision))
+        let interrupted = ["active": UUID().uuidString, "target": revision, "pending": true] as [String: Any]
+        try JSONSerialization.data(withJSONObject: interrupted).write(to: url)
+        #expect(BillingCredentials.binding(provider) == current)
+        let repaired = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        #expect(repaired?["active"] as? String == revision && repaired?["pending"] as? Bool == false)
+
+        let lock = try await ProcessRunner.run(URL(fileURLWithPath: "/usr/bin/gdbus"),
+            arguments: ["call", "--session", "--dest", "org.freedesktop.secrets", "--object-path", "/org/freedesktop/secrets",
+                        "--method", "org.freedesktop.Secret.Service.Lock", "[objectpath '/org/freedesktop/secrets/collection/login']"],
+            environment: env, timeout: 3)
+        try #require(lock.status == 0)
+        #expect(BillingCredentials.binding(provider) == .unavailable)
+        #expect(throws: SourceFailure.self) { try BillingCredentials.load(provider) }
+        #expect(throws: SourceFailure.self) { try BillingCredentials.save("replacement", for: provider) }
+        let lockedMetadata = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        #expect(lockedMetadata?["active"] as? String == revision)
+
+    }
+    #endif
 
     @Test func actualZeroAndKeyBudgetAndCompletedPeriods() async throws {
         let (reader, server) = setup([

@@ -95,47 +95,6 @@ private struct DetailAllowanceMeter: View {
     }
 }
 
-struct GrokBotPresentation {
-    let reading: CursorBotAllowance?
-    let status: SourceStatus?
-    let now: Date
-
-    private var trialEnded: Bool { reading?.trialExpiresAt.map { $0 <= now } == true }
-    private var windowEnded: Bool { reading?.reset.map { $0 <= now } == true }
-    var remaining: Double? { trialEnded || windowEnded ? nil : reading?.remaining }
-    var value: String { remaining.map(Display.percent) ?? (trialEnded || windowEnded ? "Ended" : "—") }
-
-    var overviewStatus: String? {
-        if trialEnded { return "Trial ended" }
-        if windowEnded { return "Awaiting reset" }
-        if remaining == nil { return "No reading" }
-        if Display.isStale(status, now: now) { return "Cached" }
-        if reading?.shared == true { return "Shared pool" }
-        return reading?.trialExpiresAt == nil ? nil : "Trial"
-    }
-
-    var detailValue: String {
-        if let remaining { return Display.percent(remaining) + " left" }
-        if trialEnded { return "Trial ended" }
-        if windowEnded { return "Awaiting reset reading" }
-        return "Allowance unavailable"
-    }
-
-    var detail: String {
-        guard let reading else { return status?.message ?? "Awaiting a Cursor dashboard reading" }
-        let pool = reading.shared ? (reading.reset == nil ? "Shared pool" : "Shared weekly pool") : "Bot allowance"
-        let reset = reading.reset.map {
-            ($0 <= now ? "Window ended " : "Resets ") + $0.formatted(date: .abbreviated, time: .shortened)
-        }
-        let trial = reading.trialExpiresAt.map {
-            ($0 <= now ? "Trial ended " : "Trial ends ") + $0.formatted(date: .abbreviated, time: .shortened)
-        }
-        let age = (Display.isStale(status, now: now) ? "Cached · " : "") + Display.age(reading.observedAt, now: now)
-        let reason = status?.message ?? (reading.remaining == nil ? "No percentage reported" : nil)
-        return [pool, "Cursor dashboard", reset, trial, age, reason].compactMap { $0 }.joined(separator: " · ")
-    }
-}
-
 struct GrokBotMeter: View {
     let reading: CursorBotAllowance?
     let status: SourceStatus?
