@@ -35,6 +35,9 @@ public struct HistoryHosts: Sendable {
     }
 
     public func bind(_ snapshot: inout AppSnapshot) {
+        for host in HostID.allCases where host != .local && aliases[host] == nil {
+            snapshot.statuses.removeValue(forKey: host.rawValue)
+        }
         let scope = aliases.isEmpty ? nil : Dictionary(uniqueKeysWithValues: aliases.keys.map { ($0.rawValue, ledgerName(for: $0)) })
         guard snapshot.historyScope != scope else { return }
         snapshot.history = []

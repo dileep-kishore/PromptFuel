@@ -194,6 +194,11 @@ extension HistoryCollector {
         snapshot.history = [report([.peer1: archive])]
         snapshot.statuses[HostID.local.rawValue] = SourceStatus()
         snapshot.statuses[HostID.peer1.rawValue] = SourceStatus()
+        var recovered = AppSnapshot.empty
+        recovered.statuses = snapshot.statuses
+        HistoryHosts().bind(&recovered)
+        #expect(recovered.statuses[HostID.peer1.rawValue] == nil)
+        #expect(recovered.statuses[HostID.local.rawValue] != nil)
         let replacement = HistoryHosts(peer1: "another-computer", peer2: "example-two")
         hosts.bind(&snapshot)
         #expect(snapshot.history.count == 1)
