@@ -115,6 +115,6 @@ To disable the budget estimate, delete the key and relaunch:
 defaults delete io.github.dileep-kishore.PromptFuel workWeeklyBudgetUSD
 ```
 
-This figure is strictly a **rough, partial estimate** derived from locally logged tokens and Vertex list prices cached in `~/.t3/userdata/usage-model-rates.json`. It does not reflect negotiated rates, credits, or unlogged hosts.
+PromptFuel estimates weekly spend using the Vertex list prices in T3’s local catalog at `~/.t3/userdata/usage-model-rates.json`. Requests with missing or conflicting prices still count toward the weekly token total. Only priced requests contribute to the estimated spend and remaining budget. The **partial estimate** excludes negotiated rates, credits, and activity on unlogged hosts.
 
 ![Antigravity Work account detail with a synthetic weekly budget, priced requests, and log coverage](images/account-detail.png)

@@ -133,6 +133,21 @@ import Testing
         var invalid = priced
         invalid.model = "gemini-2.5-pro-private-account"
         #expect(!invalid.isValid(source: .antigravity, range: period))
+        var catalogRow = priced
+        catalogRow.model = "sha256:7d787e01a7c1d88b7781a306500565b46ffbc3034777b98008ff3a13129e7dcb"
+        #expect(catalogRow.isValid(source: .antigravity, range: period))
+        #expect(rates.estimateWorkRequest(catalogRow) == nil)
+        let catalogURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: catalogURL) }
+        let catalog: [String: Any] = ["fetchedAtMs": date.timeIntervalSince1970 * 1000,
+                                      "document": ["vertex_ai/gemini-2.5-secret": flat]]
+        try JSONSerialization.data(withJSONObject: catalog).write(to: catalogURL)
+        let privateRates = HistoryRates.load(now: now, file: catalogURL)
+        let privateWeek = try #require(WorkAntigravityWeek.report([.local: host([catalogRow, unpriced])],
+                                                                  now: now, rates: privateRates))
+        #expect(privateWeek.estimatedSpendUSD == result.estimatedSpendUSD)
+        #expect(privateWeek.estimatedRemainingUSD(budgetUSD: 100) == result.estimatedRemainingUSD(budgetUSD: 100))
+        #expect(privateWeek.pricedRequests == 1 && privateWeek.tokens == result.tokens)
         #expect(WorkWeekRequests(rows: [old], outsideAliases: [id]).rows.isEmpty)
 
         flat["output_cost_per_token_above_200k_tokens"] = 30e-6

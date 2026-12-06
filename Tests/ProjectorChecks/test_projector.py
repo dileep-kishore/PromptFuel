@@ -205,6 +205,11 @@ class WorkAntigravityProjection(unittest.TestCase):
             priced = project()["rows"][0]
             self.assertEqual(priced["model"], "gemini-2.5-pro")
             self.assertFalse(priced.get("pricingUnavailable"))
+            save([row(start, 2, [b], model=7, model_quality=4)])
+            private_row = project()["rows"][0]
+            lookup = hashlib.sha256(b"vertex_ai/gemini-2.5-secret").hexdigest()
+            self.assertEqual(private_row["model"], "sha256:" + lookup)
+            self.assertEqual(private_row["usage"], priced["usage"])
             save([effort])
             self.assertEqual(project()["aliasEvidence"][0]["model"], "gemini-2.5-pro")
             for index in (5, 7):

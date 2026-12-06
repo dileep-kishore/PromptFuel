@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Every host in a report is priced against the same local T3 catalog, at the rates in that snapshot.
@@ -27,7 +28,12 @@ struct HistoryRates {
                       n.doubleValue.isFinite, n.doubleValue >= 0, n.doubleValue <= 1 else { continue }
                 rates[key] = n.doubleValue
             }
-            result.models[model] = rates
+            if model.hasPrefix("vertex_ai/"), !UsageEvent.validWorkModel(String(model.dropFirst("vertex_ai/".count)), unavailable: nil) {
+                let digest = SHA256.hash(data: Data(model.utf8)).map { String(format: "%02x", $0) }.joined()
+                result.models["vertex_ai/sha256:" + digest] = rates
+            } else {
+                result.models[model] = rates
+            }
         }
         return result
     }

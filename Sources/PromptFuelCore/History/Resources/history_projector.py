@@ -894,7 +894,12 @@ def work_rate_model(candidate: list, strings: list) -> str | None:
     model = AG_RATE_SUFFIX.sub("", name)
     if model == "gemini-3-flash":
         model = "gemini-3-flash-preview"
-    return model if AG_RATE_MODEL.fullmatch(model) else UNSUPPORTED_WORK_MODEL
+    if AG_RATE_MODEL.fullmatch(model):
+        return model
+    if len(model) <= 80 and re.fullmatch(r"(?:gemini|claude)-[a-z0-9]+(?:[.-][a-z0-9]+)*", model):
+        # The collecting Mac can look up its Vertex rate without receiving a private model name.
+        return "sha256:" + hashlib.sha256(("vertex_ai/" + model).encode("ascii")).hexdigest()
+    return UNSUPPORTED_WORK_MODEL
 
 
 def antigravity(home: Path, out: Projection) -> None:

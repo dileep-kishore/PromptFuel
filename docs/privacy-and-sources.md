@@ -12,6 +12,8 @@ PromptFuel opens local provider files read-only (with file-size limits, `O_NONBL
 - **Cursor:** `~/.cursor/cli-config.json`.
 - **T3 Code bundle metadata:** `/Applications/T3 Code (Nightly).app/Contents/Info.plist` (to verify the cache writer build).
 
+For Antigravity Work pricing, the history projector keeps recognized public model names. For an unlisted model with a valid ID, it sends a SHA-256 lookup key. PromptFuel matches the key against its local T3 Vertex rate catalog. Anyone who knows a candidate model name can check for a match. The repository needs no private model list.
+
 ## Where PromptFuel stores its own data
 
 - **Application Support (`0700` directory, `0600` files):**

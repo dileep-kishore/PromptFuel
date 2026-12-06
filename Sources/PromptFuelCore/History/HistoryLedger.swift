@@ -31,6 +31,9 @@ struct UsageEvent: Codable, Equatable {
     static func validWorkModel(_ model: String?, unavailable: Bool?) -> Bool {
         guard let model else { return true }
         guard unavailable != true, model.utf8.count <= 80 else { return false }
+        if model.hasPrefix("sha256:") {
+            return HistoryLedger.digest(String(model.dropFirst("sha256:".count)))
+        }
         return workModelPattern.firstMatch(in: model, range: NSRange(model.startIndex..., in: model)) != nil
     }
 
