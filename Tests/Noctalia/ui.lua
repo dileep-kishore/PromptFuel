@@ -74,6 +74,12 @@ local function shell()
         local api = {
             state = store, json = {decode = function(s) return assert(self.json[tonumber(s)]) end},
             nowMs = function() return self.ms end, isDarkMode = function() return self.dark end,
+            loadFont = function(path)
+                local font = assert(io.open(root .. path, "rb"))
+                assert(font:read(4) == "\0\1\0\0")
+                font:close()
+                return "PromptFuel Usage Disc"
+            end,
             getSetting = function(path) assert(path == "shell.animation.enabled"); return self.motion end,
             expandPath = function() return "/fixture/.local/bin/promptfuel-noctalia" end,
             fileExists = function() return self.files end,
@@ -164,12 +170,22 @@ local function interactions()
     local h, d = shell(), sample()
     d.details[1].windows[1].remaining, d.details[1].windows[1].value = 0.4, "<1%"
     d.details[6].connected = nil
+    d.pins[2].remaining, d.pins[3].remaining, d.pins[3].stale = 25, 25, true
+    d.pins[4].remaining, d.pins[5].remaining, d.pins[6].remaining = 100, 0, nil
     local service, bar, twin, panel = h:load("service"), h:load("bar"), h:load("bar"), h:load("panel")
     check(#h.streams == 1 and #h.calls == 0, "only service can spawn helper")
     check(contains(bar.tree,"PF"), "no unverified startup readings")
     h:send("ready",1,g1)
     h:answer(h:take("display"),g1,1,d)
     check(#groups(twin.tree) == 7, "all seven fitted pins")
+    local function disc(id)
+        return find(keyed(twin.tree,id),function(n) return n.props.fontFamily == "PromptFuel Usage Disc" end)
+    end
+    check(disc(ids[2]) and disc(ids[2]).props.text == utf8.char(0xE000+25), "25% uses the clockwise quarter disc")
+    check(disc(ids[3]).props.text == utf8.char(0xE000+101+25), "cached usage has a dashed perimeter")
+    check(disc(ids[4]).props.text == utf8.char(0xE000+100) and disc(ids[5]).props.text == utf8.char(0xE000),
+        "full and empty discs remain distinct")
+    check(not disc(ids[6]), "an unknown allowance has no disc")
     bar.onClick(); check(h.panels == 1,"real bar hook toggles target")
     panel.onOpen(); h:answer(h:take("opened"),g1,1)
     check(keyed(panel.tree,"account-grokBot"), "non-default profile reachable")
@@ -198,6 +214,17 @@ local function interactions()
     h.dark = false; bar.update()
     check(find(bar.tree,function(n) return n.props.path and n.props.path:match("light.svg$") end),"light-theme marks")
     panel.onKey("2",true); check(contains(panel.tree,"Awaiting completed UTC days."),"empty history")
+    local history = {days=7, host="all", start=0, ["end"]=3*86400, sections={}, buckets={
+        {date=0,tokens=40,partial=false}, {date=86400,tokens=20,partial=true}, {date=2*86400,partial=true}}}
+    local rows = panel.require("./reports.luau").history({hosts={"local"},history={history},billing={}},
+        {host="all",days=7},function() end)
+    local chart = {props={}, children=rows}
+    local complete, partial, missing = keyed(chart,"day-0").children[1], keyed(chart,"day-86400").children[1],
+        keyed(chart,"day-172800").children[1]
+    check(complete.props.fill == "primary" and not complete.props.border, "complete history bars are solid")
+    check(partial.props.fill == "on_surface_variant" and not partial.props.border and partial.props.height == 24,
+        "partial days use a solid muted bar scaled to recorded tokens")
+    check(missing.props.width == 3 and missing.props.height == 2, "missing days keep their dot")
     panel.onKey("3",true); check(contains(panel.tree,"API billing"),"API tab")
     panel.onClose(); h:answer(h:take("closed"),g1,1)
     h:send("heartbeat",1,g1); check(#h.calls == 0,"heartbeat has no provider or display work")

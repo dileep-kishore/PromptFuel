@@ -1,4 +1,5 @@
 local v = require("./view.luau")
+local discFont = noctalia.loadFont("marks/usage-disc.ttf")
 local display, health = noctalia.state.get("display"), noctalia.state.get("health") or "starting"
 local stamps, startedAt = {}, nil
 
@@ -40,9 +41,11 @@ local function render()
         local value = ui.label({text = pin.value, fontSize = 11, fontWeight = "semibold",
             color = pin.stale and "on_surface_variant" or "on_surface"})
         local chip = {mark}
-        if pin.remaining ~= nil then
-            chip[#chip+1] = ui.progress({progress = math.min(1, math.max(0, pin.remaining/100)), width = 13, height = 5,
-                fill = pin.stale and "outline" or "primary", track = "outline_variant", radius = 2, opacity = opacity})
+        if discFont and pin.remaining ~= nil then
+            local percent = math.max(0, math.min(100, math.floor(pin.remaining + 0.5)))
+            local first = pin.stale and (0xE000 + 101) or 0xE000
+            chip[#chip+1] = ui.label({text = utf8.char(first + percent), fontFamily = discFont, fontSize = 15,
+                fontWeight = "normal", baseline = "inkCentered", color = "on_surface", opacity = opacity})
         end
         chip[#chip+1] = value
         if pin.stale then chip[#chip+1] = ui.glyph({name = "clock", size = 10, color = "on_surface_variant"}) end

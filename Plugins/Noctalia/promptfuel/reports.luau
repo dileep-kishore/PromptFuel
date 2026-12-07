@@ -26,8 +26,7 @@ local function chart(buckets)
         bars[#bars+1] = ui.column({key = "day-" .. day.date, flexGrow = 1, height = 50, justify = "end",
             align = day.tokens == nil and "center" or "stretch", tooltip = v.date(day.date, true) .. " · " .. summary}, {
             ui.box({height = height, width = day.tokens == nil and 3 or nil, radius = 1,
-                fill = day.tokens == nil and "outline" or (day.partial and "surface_container" or "primary"),
-                border = day.partial and "secondary" or nil, borderWidth = day.partial and 1 or 0}),
+                fill = (day.tokens == nil or day.partial) and "on_surface_variant" or "primary"}),
         })
     end
     return ui.row({height = 50, align = "end", gap = 2}, bars)
