@@ -5,13 +5,15 @@ import Glibc
 
 /// Linux package evidence is scoped to the audited Codex writer and Arch package revision.
 enum LinuxQuotaWriter {
-    static let version = "0.1.14_nightly.20261202.5597-1"
+    static let archiveHashes = [
+        "0.1.14_nightly.20261202.5597-1": "0006a8349ffad4e03617c77563ca7f26e656a9af99b0d61ae4fc133a7f8cb0bb",
+        "0.1.15_nightly.20261206.5838-1": "c76d5c226864625b4e314cf7bc18b740c7ba184fd9a142e617f61be34966fb3e",
+    ]
     private static let binary = "/opt/t3code-nightly-bin/t3code"
     private static let archive = "/opt/t3code-nightly-bin/resources/app.asar"
     private static let entry = archive + "/apps/server/dist/bin.mjs"
     private static let preload = archive + "/apps/desktop/dist-electron/compileCache.cjs"
     private static let binaryHash = "8f965fea2cb9d8a9892d77c7bb6753ee36e9638ded5ac6168c15fd202eefecf4"
-    private static let archiveHash = "0006a8349ffad4e03617c77563ca7f26e656a9af99b0d61ae4fc133a7f8cb0bb"
     private static let files = VerifiedFiles()
     static let changed = "The installed T3 package changed. Waiting for a verified Codex writer."
 
@@ -42,18 +44,18 @@ enum LinuxQuotaWriter {
     private final class VerifiedFiles: @unchecked Sendable {
         private let lock = NSLock()
         private var stamps: [FileStamp] = []
-        private var matches = false
+        private var archiveHash: String?
 
-        func verify(_ executable: FileStamp, _ resources: FileStamp) -> Bool {
+        func verify(_ executable: FileStamp, _ resources: FileStamp, expectedArchive: String) -> Bool {
             lock.lock()
             defer { lock.unlock() }
             let candidate = [executable, resources]
             if stamps != candidate {
-                matches = Self.hash(binary, matches: executable) == binaryHash &&
-                    Self.hash(archive, matches: resources) == archiveHash
+                archiveHash = Self.hash(binary, matches: executable) == binaryHash
+                    ? Self.hash(archive, matches: resources) : nil
                 stamps = candidate
             }
-            return matches
+            return archiveHash == expectedArchive
         }
 
         private static func hash(_ path: String, matches expected: FileStamp) -> String? {
@@ -99,16 +101,18 @@ enum LinuxQuotaWriter {
         guard field("NAME") == packageName, let installedVersion = field("VERSION"),
               name == packageName + "-" + installedVersion, let epoch = field("INSTALLDATE").flatMap(Int.init),
               epoch > 0 else { return .linuxBlocked(changed) }
-        if let unsupported = unsupportedVersion(installedVersion) { return .linuxBlocked(unsupported) }
+        guard let expectedArchive = archiveHashes[installedVersion] else {
+            return .linuxBlocked(unverifiedBuildMessage(installedVersion))
+        }
         guard let executable = FileStamp(binary), let resources = FileStamp(archive),
-              files.verify(executable, resources), FileStamp(record.path) == metadata else { return .linuxBlocked(changed) }
+              files.verify(executable, resources, expectedArchive: expectedArchive),
+              FileStamp(record.path) == metadata else { return .linuxBlocked(changed) }
         let installed = max(Date(timeIntervalSince1970: Double(epoch)), max(metadata.date, max(executable.date, resources.date)))
         let servers = runningServers(executable: executable)
         return classify(installed: installed, serverStarts: servers)
     }
 
-    static func unsupportedVersion(_ value: String) -> String? {
-        guard value != version else { return nil }
+    static func unverifiedBuildMessage(_ value: String) -> String {
         // Package metadata is displayed in public plugin state.
         guard value.utf8.count <= 64,
               value.range(of: #"\A[0-9]{1,3}(?:\.[0-9]{1,3}){2}_nightly\.[0-9]{8}\.[0-9]{1,9}-[0-9]{1,4}\z"#, options: .regularExpression) != nil,

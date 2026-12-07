@@ -1,10 +1,15 @@
 # Linux Codex cache provenance
 
-PromptFuel admits Codex quota and reset credits from the x86-64 Arch package `t3code-nightly-bin 0.1.14_nightly.20261202.5597-1`. The allowlist and file digests live in `Sources/PromptFuelCore/Quota/LinuxQuotaWriter.swift`. The Cursor quota writer needs a separate audit.
+PromptFuel accepts account-matched Codex quota and reset credits from the following x86-64 Arch releases of `t3code-nightly-bin`. Both releases use the same executable. PromptFuel verifies the SHA-256 of the complete `app.asar` archive against the installed package version. The Cursor quota writer needs a separate audit. [Package versions and file digests](../Sources/PromptFuelCore/Quota/LinuxQuotaWriter.swift)
 
 ## What the package writes
 
-The audited resource is `apps/server/dist/runtimeLayer-6NTmYNKG.mjs` in `/opt/t3code-nightly-bin/resources/app.asar`. Its SHA-256 digest is `39b11f1acfece6fd919c5d0323a6c53052a803fabc21ae3e84d406498745432f`.
+The audited Codex writer modules are under `apps/server/dist/` in `/opt/t3code-nightly-bin/resources/app.asar`.
+
+| Arch package version | Writer module | Module SHA-256 |
+| --- | --- | --- |
+| `0.1.14_nightly.20261202.5597-1` | `runtimeLayer-6NTmYNKG.mjs` | `39b11f1acfece6fd919c5d0323a6c53052a803fabc21ae3e84d406498745432f` |
+| `0.1.15_nightly.20261206.5838-1` | `runtimeLayer-DVbOta35.mjs` | `5ec326b3e83dd765f1ca9d5d82bbce12ac90b939015243aae74c16863fd67cf4` |
 
 - `probeCodexAppServerProvider` opens an app-server for the configured Codex home. It asks the same client for the account and rate limits. `accountProbeStatus` obtains the email from the account response and the workspace ID from the rate-limit response.
 - `checkCodexProviderStatus` uses one timestamp for the health snapshot and its usage limits. The managed provider discards prior limits across detected account switches. Session notifications update limits on a separate clock. PromptFuel requires both timestamps to match and both owner fields to match the selected native identity.
