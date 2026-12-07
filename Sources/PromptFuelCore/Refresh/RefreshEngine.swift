@@ -43,8 +43,12 @@ public final class RefreshEngine {
         clock: @escaping () -> Date = Date.init,
         jitter: @escaping () -> Double = { Double.random(in: 0...1) },
         constrained: @escaping () -> Bool = {
+#if os(Linux)
+            return LinuxPowerState.isConstrained()
+#else
             let process = ProcessInfo.processInfo
             return process.isLowPowerModeEnabled || process.thermalState == .critical || process.thermalState == .serious
+#endif
         }
     ) {
         self.statuses = statuses
@@ -149,8 +153,8 @@ public final class RefreshEngine {
         connect("cursorBotAllowance", using: job)
     }
 
-    public func connectClaude(using job: @escaping Job) -> Bool {
-        connect(ClaudeResetCredits.sourceKey, using: job)
+    public func connectClaude(missingBoundGrant: Bool = false, using job: @escaping Job) -> Bool {
+        connect(ClaudeResetCredits.sourceKey, missingBoundGrant: missingBoundGrant, using: job)
     }
 
     public func claudeBindingAvailable() {
@@ -175,10 +179,14 @@ public final class RefreshEngine {
         }
     }
 
-    private func connect(_ key: String, using job: @escaping Job) -> Bool {
-        guard phase == .running, running[key] == nil, var source = sources[key], source.enabled,
-              needsPermission(key, message: statuses[key]?.message),
-              (statuses[key]?.retryAt ?? .distantPast) <= clock() else { return false }
+    func canConnect(_ key: String, missingBoundGrant: Bool = false) -> Bool {
+        phase == .running && running[key] == nil && sources[key]?.enabled == true &&
+            (needsPermission(key, message: statuses[key]?.message) || (missingBoundGrant && key == ClaudeResetCredits.sourceKey)) &&
+            max(statuses[key]?.retryAt ?? .distantPast, statuses[key]?.serverRetryAt ?? .distantPast) <= clock()
+    }
+
+    private func connect(_ key: String, missingBoundGrant: Bool = false, using job: @escaping Job) -> Bool {
+        guard canConnect(key, missingBoundGrant: missingBoundGrant), var source = sources[key] else { return false }
         source.job = job
         launch(key, source: source)
         return true

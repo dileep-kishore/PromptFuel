@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Testing
 @testable import PromptFuelCore
 
@@ -25,9 +28,10 @@ import Testing
         }
 
         func reader(credential: @escaping @Sendable (Bool) throws -> Data = { _ in token },
+                    consent: ProviderConsent? = nil,
                     fetch: @escaping @Sendable (URLRequest) async throws -> BillingHTTPReply) -> ClaudeResetCredits {
             ClaudeResetCredits(home: home, bindingsDirectory: bindings, credential: credential,
-                               version: { _ in "2.1.337" }, fetch: fetch, clock: { now })
+                               version: { _ in "2.1.337" }, fetch: fetch, clock: { now }, consent: consent)
         }
         func clean() { try? FileManager.default.removeItem(at: home) }
     }
@@ -59,6 +63,15 @@ import Testing
         try Data("#!/bin/sh\n[ \"$1\" = --version ] || exit 64\necho '2.1.338 (Claude Code)'\n".utf8).write(to: launcher)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: launcher.path)
         #expect(try await ClaudeResetCredits.installedVersion(home: fixture.home) == "2.1.338")
+        #if os(Linux)
+        try Data("#!/bin/sh\necho unknown\n".utf8).write(to: launcher)
+        do {
+            _ = try await ClaudeResetCredits.installedVersion(home: fixture.home)
+            Issue.record("Invalid local CLI output must leave Connect eligible for an immediate retry.")
+        } catch SourceFailure.profileUnavailable(let message) {
+            #expect(message.contains("Claude Code version"))
+        }
+        #endif
         let trace = Trace()
         let reader = fixture.reader(credential: { interactive in
             trace.consent(interactive)
@@ -89,6 +102,94 @@ import Testing
         })
         #expect(reading.identity == fixture.identity && reading.observedAt == Self.now && !reading.cached)
         #expect(reading.inventory == .items([], partial: false))
+    }
+
+    @Test func localConsentPrecedesTokenAccessAndIsRevokedOnChangedOwner() async throws {
+        let fixture = try Fixture()
+        defer { fixture.clean() }
+        let file = fixture.home.appendingPathComponent("credentials/grant.json")
+        let consent = ProviderConsent(url: file)
+        let trace = Trace()
+        func reader() -> ClaudeResetCredits {
+            fixture.reader(credential: { interactive in
+                trace.consent(interactive)
+                return Self.token
+            }, consent: consent, fetch: { request in
+                trace.append(request)
+                let json = request.url?.path == "/api/oauth/profile" ? Self.profile : Self.empty
+                return BillingHTTPReply(data: Data(json.utf8), status: 200, retryAfter: nil)
+            })
+        }
+        await #expect(throws: SourceFailure.self) { try await reader().read(now: Self.now) }
+        #expect(trace.reads.isEmpty && trace.sent.isEmpty)
+        _ = try await reader().read(now: Self.now, interactive: true)
+        _ = try await reader().read(now: Self.now)
+        #expect(trace.reads == [true, false] && trace.sent.count == 4)
+        let saved = try Data(contentsOf: file)
+        #expect(saved.range(of: Self.token) == nil && !String(decoding: saved, as: UTF8.self).contains("example.test"))
+        let original = try Data(contentsOf: fixture.selectedProfile)
+        try Data(#"{"oauthAccount":{"accountUuid":"other","emailAddress":"other@example.test","organizationUuid":"lab"}}"#.utf8)
+            .write(to: fixture.selectedProfile)
+        await #expect(throws: SourceFailure.self) { try await reader().read(now: Self.now) }
+        try original.write(to: fixture.selectedProfile)
+        await #expect(throws: SourceFailure.self) { try await reader().read(now: Self.now) }
+        #expect(trace.reads == [true, false] && trace.sent.count == 4)
+        _ = try await reader().read(now: Self.now, interactive: true)
+        let signedOut = fixture.reader(credential: { _ in throw SourceFailure.profileUnavailable("Signed out.") },
+                                       consent: consent, fetch: { _ in throw SourceFailure.timeout })
+        await #expect(throws: SourceFailure.self) { try await signedOut.read(now: Self.now) }
+        await #expect(throws: SourceFailure.self) { try await reader().read(now: Self.now) }
+        #expect(trace.reads == [true, false, true] && trace.sent.count == 6)
+        _ = try await reader().read(now: Self.now, interactive: true)
+        try consent.revoke()
+        await #expect(throws: SourceFailure.self) { try await reader().read(now: Self.now) }
+        #expect(trace.reads == [true, false, true, true] && trace.sent.count == 8)
+    }
+
+    @Test func localConsentRecoversAfterTemporaryVerificationFailures() async throws {
+        let fixture = try Fixture()
+        defer { fixture.clean() }
+        let grant = fixture.home.appendingPathComponent("local-consent/grant.json")
+        let consent = ProviderConsent(url: grant)
+        let trace = Trace()
+        let fetch: @Sendable (URLRequest) async throws -> BillingHTTPReply = { request in
+            trace.append(request)
+            let body = request.url?.path == "/api/oauth/profile" ? Self.profile : Self.empty
+            return BillingHTTPReply(data: Data(body.utf8), status: 200, retryAfter: nil)
+        }
+        let reader = fixture.reader(credential: { interactive in trace.consent(interactive); return Self.token },
+                                    consent: consent, fetch: fetch)
+        _ = try await reader.read(now: Self.now, interactive: true)
+        let saved = try Data(contentsOf: grant)
+        let expired = fixture.reader(credential: { _ in Data(#"{"claudeAiOauth":{"accessToken":"expired","expiresAt":1}}"#.utf8) },
+                                     consent: consent, fetch: fetch)
+        await #expect(throws: SourceFailure.self) { try await expired.read(now: Self.now) }
+        let unreadable = fixture.reader(credential: { _ in throw CocoaError(.fileReadNoPermission) },
+                                        consent: consent, fetch: fetch)
+        await #expect(throws: SourceFailure.self) { try await unreadable.read(now: Self.now) }
+        for url in [fixture.selectedProfile, fixture.bindings.appendingPathComponent(AccountID.claudeWork.rawValue)] {
+            let original = try Data(contentsOf: url)
+            if url == fixture.selectedProfile { try Data("{".utf8).write(to: url) }
+            else { try FileManager.default.removeItem(at: url) }
+            await #expect(throws: SourceFailure.self) { try await reader.read(now: Self.now) }
+            try original.write(to: url)
+        }
+        #expect(try Data(contentsOf: grant) == saved)
+        #expect(trace.sent.count == 2 && trace.reads == [true])
+        _ = try await reader.read(now: Self.now)
+        #expect(trace.sent.count == 4 && trace.reads == [true, false])
+        try Data("{".utf8).write(to: grant)
+        await #expect(throws: SourceFailure.self) { try await reader.read(now: Self.now) }
+        #expect(trace.sent.count == 4 && trace.reads == [true, false])
+        _ = try await reader.read(now: Self.now, interactive: true)
+        _ = try await reader.read(now: Self.now)
+        #expect(trace.sent.count == 8 && trace.reads == [true, false, true, false])
+        let original = try Data(contentsOf: fixture.selectedProfile)
+        try Data(#"{"oauthAccount":null}"#.utf8).write(to: fixture.selectedProfile)
+        await #expect(throws: SourceFailure.self) { try await reader.read(now: Self.now) }
+        try original.write(to: fixture.selectedProfile)
+        await #expect(throws: SourceFailure.self) { try await reader.read(now: Self.now) }
+        #expect(trace.sent.count == 8 && trace.reads == [true, false, true, false])
     }
 
     @Test func missingAndExpiredSignInNeverSendRequests() async throws {
@@ -152,6 +253,10 @@ import Testing
     @Test func providerFailuresCannotBecomeACountOrFollowARedirect() async throws {
         let fixture = try Fixture()
         defer { fixture.clean() }
+        #if os(Linux)
+        let unknown = URLRequest(url: URL(string: "https://other.example.invalid/profile")!)
+        await #expect(throws: SourceFailure.self) { try await BillingHTTP.fetch(unknown) }
+        #else
         let origin = try #require(URL(string: "https://api.anthropic.com/api/oauth/profile"))
         let location = try #require(URL(string: "https://other.example.invalid/profile"))
         let redirect = try #require(HTTPURLResponse(url: origin, statusCode: 302, httpVersion: "HTTP/1.1",
@@ -164,6 +269,7 @@ import Testing
                                                 newRequest: URLRequest(url: location)) { continuation.resume(returning: $0) }
         }
         #expect(followed == nil)
+        #endif
         for status in [302, 400, 401, 403, 429, 503] {
             let trace = Trace()
             let reader = fixture.reader { request in

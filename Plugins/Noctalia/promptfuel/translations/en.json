@@ -1,0 +1,21 @@
+{
+  "ui": {
+    "open": "Open PromptFuel", "overview": "Overview", "history": "History", "api": "API",
+    "settings": "Bar accounts and preferences", "pinned": "Pinned", "others": "Other subscriptions",
+    "subscriptions": "Subscriptions", "wallet": "OpenRouter wallet", "more": "More in Overview",
+    "refresh": "Refresh", "close": "Close", "back": "Back", "preview": "Preview bar animation",
+    "stale": "Cached", "observed": "Observed", "unknown": "Unavailable", "automatic": "Automatic",
+    "window": "Bar window", "menu": "Menu bar accounts", "pinnedHelp": "Checked accounts appear in the bar. All subscriptions stay in Overview.",
+    "setupHelp": "In a terminal, set a weekly USD budget with promptfuel-noctalia budget 50. Add an existing SSH alias with promptfuel-noctalia peer peer1 my-mac, or use peer2 for a second host. Use off in place of the amount or alias to clear it. Disable and enable PromptFuel in Noctalia to apply these settings.",
+    "days7": "7 days", "days30": "30 days", "all": "All machines", "local": "This machine", "peer1": "Peer 1", "peer2": "Peer 2",
+    "usageHistory": "Usage history", "tokens": "Recorded tokens", "estimate": "Estimated API equivalent",
+    "chartLegend": "Muted bars mark partial days. Dots mark missing readings.", "daily": "Daily values", "noHistory": "Awaiting completed UTC days.", "missing": "Missing", "partial": "Partial",
+    "reset": "Resets", "expired": "Expired", "allowance": "Allowance left", "previous": "Previous window", "pin": "Pin to bar", "pace": "Pace", "source": "Source", "usage": "Usage", "apiBilling": "API billing", "provider": "Open provider",
+    "add": "Add API key…", "replace": "Replace API key…", "remove": "Remove saved key", "confirmRemove": "Confirm removal", "cancel": "Cancel",
+    "connectClaude": "Connect Claude", "connectCursor": "Connect Cursor", "disconnectClaude": "Disconnect Claude", "disconnectCursor": "Disconnect Cursor",
+    "retry": "Retry", "starting": "Starting the local PromptFuel helper…", "missingHelper": "Install the PromptFuel helper, then retry.",
+    "lost": "The local helper stopped responding. Reconnecting…", "protocol": "The plugin and helper use incompatible data. Install a matching pair.",
+    "packageError": "The helper package failed its startup check. Run promptfuel-noctalia doctor.", "unsupportedShell": "This PromptFuel package supports Noctalia 5.6. Installed shell version is unverified.", "paused": "Collection paused. Check the saved PromptFuel state and settings.", "suspended": "Collection is paused during sleep.", "actionError": "The helper could not complete that action. Check the source status or run promptfuel-noctalia doctor.",
+    "ready": "Awaiting readings", "working": "Waiting for the local helper…", "captured": "Completed UTC days", "unpriced": "Unpriced", "charges": "Account-wide API charges", "billedSpend": "Reported spend", "noKey": "No key configured"
+  }
+}

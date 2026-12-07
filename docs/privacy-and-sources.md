@@ -1,6 +1,6 @@
 # Data Sources, Limitations & Privacy
 
-PromptFuel has no telemetry, analytics, crash reporting, or auto-updater. PromptFuel saves its readings on your Mac. It contacts the provider services listed below for eligible local accounts and any SSH peers you configure.
+PromptFuel has no telemetry, analytics, crash reporting, or auto-updater. PromptFuel saves readings on the machine running the Mac app or Linux helper. It contacts the provider services listed below for eligible local accounts and any SSH peers you configure.
 
 ## Local files PromptFuel reads
 
@@ -14,7 +14,15 @@ PromptFuel opens local provider files read-only (with file-size limits, `O_NONBL
 
 For Antigravity Work pricing, the history projector keeps recognized public model names. For an unlisted model with a valid ID, it sends a SHA-256 lookup key. PromptFuel matches the key against its local T3 Vertex rate catalog. Anyone who knows a candidate model name can check for a match. The repository needs no private model list.
 
-## Where PromptFuel stores its own data
+## Noctalia storage and access
+
+The Linux helper reads the selected T3 and provider files on the local machine. It checks the installed T3 package and running server before using a Codex health sample. The panel receives display values through a same-user Unix socket at `$XDG_RUNTIME_DIR/promptfuel/ipc`. The Luau plugin receives no provider tokens, billing keys or raw identity evidence. [Linux Codex writer checks](linux-codex-writer.md)
+
+Linux stores readings, history ledgers, account bindings, provider grants, billing revision metadata and the optional Headroom layout receipt in `$XDG_STATE_HOME/promptfuel/` (default `~/.local/state/promptfuel/`). Pins, windows, optional peer aliases and the weekly budget live under `$XDG_CONFIG_HOME/promptfuel/` (default `~/.config/promptfuel/`). Billing key values live in the default Secret Service collection. A locked keyring hides affected readings and preserves the retry deadline.
+
+**Connect Claude** permits the helper to read the user-private `~/.claude/.credentials.json` and verify the currently bound account with Anthropic. A changed identity invalidates that grant. Claude credit inventory stays in memory. The Linux adapter keeps the Cursor dashboard unavailable until its credential source can be verified. [Noctalia setup and controls](noctalia.md)
+
+## Where the Mac app stores its own data
 
 - **Application Support (`0700` directory, `0600` files):**
   `~/Library/Application Support/io.github.dileep-kishore.PromptFuel/`
@@ -40,16 +48,16 @@ Both meters send the existing CLI sign-in token as a bearer credential to the sa
 
 ## Outbound network requests
 
-All HTTP calls use an ephemeral `URLSession` with cookies disabled, URL caching disabled, credential storage disabled, HTTP redirects disabled, short timeouts, and a 4 MiB response cap:
+The Mac uses an ephemeral `URLSession` with cookies, URL caching and credential storage disabled. Linux uses libcurl with an HTTPS endpoint allowlist. Both clients disable redirects, set timeouts and limit responses to 4 MiB.
 
 | Feature | Endpoints contacted | When it runs |
 | --- | --- | --- |
 | **OpenRouter billing** | `https://openrouter.ai/api/v1/credits`, `/key`, `/activity` | Only if an OpenRouter key is saved in the API tab (hourly cadence). |
 | **Anthropic billing** | `https://api.anthropic.com/v1/organizations/analytics/cost` | Only if an Anthropic Admin key is saved in the API tab (hourly cadence). |
 | **OpenAI billing** | `https://api.openai.com/v1/organization/costs` | Only if an OpenAI Admin key is saved in the API tab (hourly cadence). |
-| **Claude Limit Reset Credits** | `https://api.anthropic.com/api/oauth/profile`, `/api/oauth/usage?cedar_ember=1` | When the bound Claude Work profile matches and Keychain grants access. |
+| **Claude Limit Reset Credits** | `https://api.anthropic.com/api/oauth/profile`, `/api/oauth/usage?cedar_ember=1` | When the bound Claude Work profile matches and the Mac Keychain or Linux Connect Claude grant permits access. |
 | **Grok Bot allowance** | `https://api2.cursor.sh/aiserver.v1.DashboardService/GetMe`, `/GetSandUsageStatus` | When the selected Cursor profile matches and Keychain grants access. |
-| **Optional SSH history peers** | `/usr/bin/ssh` to `historyPeer1` / `historyPeer2` | Disabled by default; runs only when configured via `defaults`. |
+| **Optional SSH history peers** | `/usr/bin/ssh` to `historyPeer1` / `historyPeer2` | Runs for explicitly configured peers. The Mac uses preferences and Linux uses the helper’s `peer` command. |
 
 ## Account binding and fail-closed checks
 

@@ -1,6 +1,11 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+#if canImport(Security)
 import LocalAuthentication
 import Security
+#endif
 
 public struct ClaudeResetCredits: Sendable {
     public static let sourceKey = "claudeResetCredits"
@@ -9,44 +14,93 @@ public struct ClaudeResetCredits: Sendable {
     private let credential: @Sendable (Bool) throws -> Data
     private let version: @Sendable (URL) async throws -> String
     private let fetch: @Sendable (URLRequest) async throws -> BillingHTTPReply
+    private let consent: ProviderConsent?
     private let clock: @Sendable () -> Date
 
     public init() {
-        let home = FileManager.default.homeDirectoryForCurrentUser
+        let home = PromptFuelPaths.homeDirectory
+        #if os(Linux)
+        let consent = ProviderConsent(url: PromptFuelPaths.supportDirectory.appendingPathComponent("Credentials/claude-consent.json"))
+        self.init(home: home, bindingsDirectory: PromptFuelPaths.bindingsDirectory, credential: { _ in
+            let file = PrivateCredentialFile(url: home.appendingPathComponent(".claude/.credentials.json"))
+            guard let data = try file.read(maximum: 128 << 10) else { throw SourceFailure.profileUnavailable(Self.restoreSignIn) }
+            return data
+        }, version: { try await Self.installedVersion(home: $0) },
+           fetch: { try await BillingHTTP.fetch($0) }, clock: { Date() }, consent: consent)
+        #else
         self.init(home: home, bindingsDirectory: PromptFuelPaths.bindingsDirectory,
                   credential: { try Self.keychainData(interactive: $0) }, version: { try await Self.installedVersion(home: $0) },
                   fetch: { try await BillingHTTP.fetch($0) }, clock: { Date() })
+        #endif
     }
 
     init(home: URL, bindingsDirectory: URL, credential: @escaping @Sendable (Bool) throws -> Data,
          version: @escaping @Sendable (URL) async throws -> String,
-         fetch: @escaping @Sendable (URLRequest) async throws -> BillingHTTPReply, clock: @escaping @Sendable () -> Date) {
+         fetch: @escaping @Sendable (URLRequest) async throws -> BillingHTTPReply, clock: @escaping @Sendable () -> Date,
+         consent: ProviderConsent? = nil) {
         self.home = home
         self.bindingsDirectory = bindingsDirectory
         self.credential = credential
         self.version = version
         self.fetch = fetch
         self.clock = clock
+        self.consent = consent
     }
 
+    #if os(Linux)
+    public static let permissionNeeded = "Connect Claude to read reset credits for your selected Claude Work sign-in."
+    #else
     public static let permissionNeeded = "Connect Claude to allow PromptFuel to read your Claude Work sign-in in Keychain."
+    #endif
     private static let permissionCancelled = "Claude connection was canceled. Connect Claude to try again."
     private static let restoreSignIn = "Open Claude Code and restore your Claude Work sign-in to read reset credits."
     private static let changed = "The selected Claude account or organization has changed. Restore your bound Claude Work profile."
     private static let unknownVersion = "PromptFuel could not determine the installed Claude Code version."
+    #if os(Linux)
+    private static let versionFailure = SourceFailure.profileUnavailable(unknownVersion)
+    #else
+    private static let versionFailure = SourceFailure.unavailable(unknownVersion)
+    #endif
 
     public static func needsPermission(_ message: String?) -> Bool {
         message == permissionNeeded || message == permissionCancelled
     }
 
+    #if os(Linux)
+    /// Nil means the owner or the private consent store could not be verified.
+    public var hasLocalGrant: Bool? {
+        guard let consent, let owner = try? verifiedIdentity() else { return nil }
+        return try? consent.isGranted(for: owner)
+    }
+
+    public func disconnect() throws { try consent?.revoke() }
+    #endif
+
     public func verifiedIdentity() throws -> String {
         let t3 = home.appendingPathComponent(".t3")
-        guard let settings = try? QuotaFile.decode(QuotaSettings.self, at: t3.appendingPathComponent("userdata/settings.json")),
-              let selected = settings.selected(.claudeWork, home: home), selected.row.enabled != false,
-              selected.row.usageAccess == "allowed" else {
-            throw SourceFailure.profileUnavailable("Enable usage access for the selected Claude Work profile in T3 Code.")
+        let accessNeeded = SourceFailure.profileUnavailable("Enable usage access for the selected Claude Work profile in T3 Code.")
+        guard let settings = try? QuotaFile.decode(QuotaSettings.self, at: t3.appendingPathComponent("userdata/settings.json")) else {
+            throw accessNeeded
         }
-        guard let profile = try? QuotaFile.decode(ClaudeProfileQuota.self, at: home.appendingPathComponent(".claude.json"), maximum: 8 << 20) else {
+        guard let selected = settings.selected(.claudeWork, home: home) else {
+            try consent?.revoke()
+            throw accessNeeded
+        }
+        let profileURL = home.appendingPathComponent(".claude.json")
+        let profile: ClaudeProfileQuota
+        do {
+            profile = try QuotaFile.decode(ClaudeProfileQuota.self, at: profileURL, maximum: 8 << 20)
+        } catch {
+            var info = stat()
+            if lstat(profileURL.path, &info) != 0 && errno == ENOENT {
+                try consent?.revoke()
+            } else if case DecodingError.keyNotFound(let key, let context) = error,
+                      key.stringValue == "oauthAccount", context.codingPath.isEmpty {
+                try consent?.revoke()
+            } else if case DecodingError.valueNotFound(_, let context) = error,
+                      context.codingPath.map(\.stringValue) == ["oauthAccount"] {
+                try consent?.revoke()
+            }
             throw SourceFailure.profileUnavailable(Self.restoreSignIn)
         }
         let account = profile.oauthAccount
@@ -54,48 +108,80 @@ public struct ClaudeResetCredits: Sendable {
             throw SourceFailure.profileUnavailable(Self.restoreSignIn)
         }
         let owner = QuotaIdentity(email: account.emailAddress, organization: account.organizationUuid, subject: account.accountUuid)
+        let digest = owner.digest
+        try consent?.verifyOwner(digest)
+        guard selected.row.enabled != false, selected.row.usageAccess == "allowed" else { throw accessNeeded }
         let cache = t3.appendingPathComponent("caches/\(selected.id).json")
         if let snapshot = try? QuotaFile.decode(T3QuotaSnapshot.self, at: cache, maximum: 4 << 20) {
-            guard snapshot.needsUsageAccess != true,
-                  !snapshot.contradicts(instance: selected.id, driver: selected.row.driver, owner: owner) else {
+            guard !snapshot.contradicts(instance: selected.id, driver: selected.row.driver, owner: owner) else {
+                try consent?.revoke()
                 throw SourceFailure.profileUnavailable(Self.changed)
             }
+            guard snapshot.needsUsageAccess != true else { throw accessNeeded }
         }
-        let digest = owner.digest
         let binding = try QuotaBindings(directory: bindingsDirectory, allowEnrollment: false).existing(.claudeWork, matches: digest)
         guard let binding else { throw SourceFailure.claudeBindingPending }
-        guard binding else { throw SourceFailure.profileUnavailable(Self.changed) }
+        guard binding else {
+            try consent?.revoke()
+            throw SourceFailure.profileUnavailable(Self.changed)
+        }
         return digest
     }
 
     public func read(now: Date, interactive: Bool = false) async throws -> ResetCreditReading {
         try Task.checkCancellation()
         let identity = try verifiedIdentity()
+        let lease = try consent?.begin(owner: identity, interactive: interactive)
+        defer { if interactive, let lease { consent?.abandon(lease) } }
+        return try await read(now: now, interactive: interactive, identity: identity, lease: lease)
+    }
+
+    private func read(now: Date, interactive: Bool, identity: String, lease: ProviderConsent.Lease?) async throws -> ResetCreditReading {
         let installed = try await version(home)
-        guard Self.validVersion(installed) else { throw SourceFailure.unavailable(Self.unknownVersion) }
+        guard Self.validVersion(installed) else { throw Self.versionFailure }
         func checkOwner() throws {
             try Task.checkCancellation()
             guard try verifiedIdentity() == identity else { throw SourceFailure.identityChanged(Self.changed) }
+            if let lease { try consent?.check(lease, interactive: interactive) }
         }
         try checkOwner()
         // An interactive Keychain lookup can wait for the user beyond the lifetime of this refresh.
         let bytes: Data = try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(with: Result { try credential(interactive) })
+                continuation.resume(with: Result {
+                    if let lease {
+                        guard try verifiedIdentity() == identity else { throw SourceFailure.identityChanged(Self.changed) }
+                        try consent?.check(lease, interactive: interactive)
+                    }
+                    do { return try credential(interactive) }
+                    catch SourceFailure.profileUnavailable(let message) {
+                        if let lease { try consent?.revoke(lease) }
+                        throw SourceFailure.profileUnavailable(message)
+                    } catch where lease != nil {
+                        throw SourceFailure.profileUnavailable(Self.restoreSignIn)
+                    }
+                })
             }
         }
         try checkOwner()
         let token = try Self.accessToken(bytes, at: max(now, clock()))
         let profile = try await request(Self.profileURL, token: token, version: installed)
+        let unverified = SourceFailure.identityChanged("Anthropic could not verify this sign-in as the selected Claude Work account and organization.")
         guard let remote = try? JSONDecoder().decode(OAuthProfile.self, from: profile),
-              QuotaIdentity(email: remote.account.email, organization: remote.organization.uuid, subject: remote.account.uuid).digest == identity else {
-            throw SourceFailure.identityChanged("Anthropic could not verify this sign-in as the selected Claude Work account and organization.")
+              [remote.account.email, remote.organization.uuid, remote.account.uuid].allSatisfy({ !$0.isEmpty && $0.utf8.count < 512 }) else {
+            throw unverified
+        }
+        guard QuotaIdentity(email: remote.account.email, organization: remote.organization.uuid, subject: remote.account.uuid).digest == identity else {
+            if let lease { try consent?.revoke(lease) }
+            throw unverified
         }
         try checkOwner()
         let usage = try await request(Self.usageURL, token: token, version: installed)
         try checkOwner()
         let observed = clock()
         let inventory = try ClaudeResetGrants.inventory(in: usage, at: observed)
+        try checkOwner()
+        if interactive, let lease { try consent?.complete(lease) }
         return ResetCreditReading(identity: identity, source: "Claude subscription OAuth", observedAt: observed, inventory: inventory)
     }
 
@@ -149,6 +235,7 @@ public struct ClaudeResetCredits: Sendable {
         return oauth.accessToken
     }
 
+    #if canImport(Security)
     private static func keychainData(interactive: Bool) throws -> Data {
         let context = LAContext()
         context.interactionNotAllowed = !interactive
@@ -169,6 +256,8 @@ public struct ClaudeResetCredits: Sendable {
         }
     }
 
+    #endif
+
     private static func validVersion(_ value: String) -> Bool {
         value.utf8.count <= 64 && value.range(of: #"^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?\z"#,
                                              options: .regularExpression) != nil
@@ -180,15 +269,19 @@ public struct ClaudeResetCredits: Sendable {
         let directory = home.appendingPathComponent(".local/share/claude/versions").resolvingSymlinksInPath()
         if file.deletingLastPathComponent().path == directory.path, validVersion(file.lastPathComponent),
            FileManager.default.isExecutableFile(atPath: file.path) { return file.lastPathComponent }
+        #if os(Linux)
+        let paths = [native, URL(fileURLWithPath: "/usr/local/bin/claude"), URL(fileURLWithPath: "/usr/bin/claude")]
+        #else
         let paths = [native, URL(fileURLWithPath: "/opt/homebrew/bin/claude"), URL(fileURLWithPath: "/usr/local/bin/claude")]
+        #endif
         guard let executable = paths.first(where: { FileManager.default.isExecutableFile(atPath: $0.path) }) else {
-            throw SourceFailure.unavailable(unknownVersion)
+            throw versionFailure
         }
         let output = try? await ProcessRunner.run(executable, arguments: ["--version"], timeout: 2, maxOutput: 2048)
         try Task.checkCancellation()
         guard let output, output.status == 0, let line = String(data: output.output, encoding: .utf8),
               let word = line.split(whereSeparator: \.isWhitespace).first, validVersion(String(word)) else {
-            throw SourceFailure.unavailable(unknownVersion)
+            throw versionFailure
         }
         return String(word)
     }

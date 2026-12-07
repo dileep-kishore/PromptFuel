@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+release=$(dirname "$(dirname "$(readlink -f -- "$0")")")
+helper="$release/bin/promptfuel-noctalia-core"
+die() { echo "PromptFuel: $*" >&2; exit 1; }
+
+preflight() {
+    [[ -x $helper ]] || die "the installed helper is missing or cannot be executed. Reinstall the package."
+    [[ -r $release/bin/PromptFuel_PromptFuelCore.resources/history_projector.py ]] || die "the installed history projector is missing."
+    [[ -x /usr/bin/python3 ]] || die "the history reader requires /usr/bin/python3."
+    local shell_version libraries
+    shell_version=$(noctalia --version 2>/dev/null) || die "Noctalia is missing from PATH."
+    [[ $shell_version =~ ^noctalia[[:space:]]v?5\.6\.[0-9]+([[:space:]]|$) ]] ||
+        die "Noctalia API support is unverified for ${shell_version%%(*}. This package supports Noctalia 5.6."
+    libraries=$(LC_ALL=C ldd "$helper" 2>&1) || die "the system dynamic loader cannot inspect the helper. Rebuild on this Linux distribution."
+    if [[ $libraries == *"not found"* ]]; then
+        echo "$libraries" | awk '/not found/{print "PromptFuel: missing runtime library or ABI: " $0}' >&2
+        die "install the matching distribution libraries or rebuild this package."
+    fi
+    [[ $libraries == *"$release/bin/../lib/libswiftCore.so"* || $libraries == *"$release/lib/libswiftCore.so"* ]] ||
+        die "the helper did not resolve its private Swift runtime. Reinstall the package."
+    echo "PromptFuel package ready. Private Swift runtime and history reader found. $shell_version."
+}
+
+# The installed runtime has its own search path, independent of the developer toolchain.
+unset LD_LIBRARY_PATH
+case ${1:-} in
+    preflight) preflight; exit ;;
+    doctor) preflight ;;
+esac
+exec "$helper" "$@"

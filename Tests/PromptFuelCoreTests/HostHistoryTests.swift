@@ -1,7 +1,15 @@
 import Foundation
-import os
 import Testing
 @testable import PromptFuelCore
+
+private final class FixtureValue<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Value
+    init(_ value: Value) { self.value = value }
+    func withLock<Result>(_ body: (inout Value) -> Result) -> Result {
+        lock.withLock { body(&value) }
+    }
+}
 
 extension HistoryHosts {
     static var fixturePeers: Self { Self(peer1: "example-one", peer2: "example-two") }
@@ -205,6 +213,7 @@ extension HistoryCollector {
         replacement.bind(&snapshot)
         #expect(snapshot.history.isEmpty && snapshot.statuses[HostID.peer1.rawValue] == nil)
         #expect(snapshot.statuses[HostID.local.rawValue] != nil)
+        #expect(hosts.ledgerName(for: .peer1) == "peer1-5f29e23fd38c423996bef4450ba56aa16e11f06e926ddb0828b5d9649064b9b9.plist")
         #expect(hosts.ledgerName(for: .peer1) != replacement.ledgerName(for: .peer1))
         #expect(hosts.ledgerName(for: .peer2) == replacement.ledgerName(for: .peer2))
         #expect(HistorySource(rawValue:"t3Aggregate") == nil)
@@ -256,7 +265,7 @@ extension HistoryCollector {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let file = directory.appendingPathComponent(HistoryHosts.fixturePeers.ledgerName(for: .peer1))
-        let calls = OSAllocatedUnfairLock(initialState: [HostID]())
+        let calls = FixtureValue([HostID]())
         let collector = HistoryCollector(fixtureDirectory: directory) { host, _, source, range, _, _, _, _ in
             calls.withLock { $0.append(host) }
             guard source == .codex else { throw HistoryError.sourceUnavailable }
@@ -326,7 +335,9 @@ extension HistoryCollector {
         #expect(result.coverage.first?.lastSuccess == nil && result.buckets.allSatisfy { $0.partial && $0.tokens == nil })
         #expect(result.coverage.first?.note?.contains("Unavailable this scan: claude, grok") == true)
         #expect(result.coverage.first?.note?.contains("Codex identified records only") == true)
-        let persisted = try PropertyListDecoder().decode(HistoryLedger.self, from: Data(contentsOf: directory.appendingPathComponent(HistoryHosts.fixturePeers.ledgerName(for: .peer2))))
+        let bytes = try Data(contentsOf: directory.appendingPathComponent(HistoryHosts.fixturePeers.ledgerName(for: .peer2)))
+        #expect(bytes.starts(with: "bplist00".utf8))
+        let persisted = try PropertyListDecoder().decode(HistoryLedger.self, from: bytes)
         #expect(persisted.backfills == ["codex": now] && persisted.slices.isEmpty)
         let next = persisted.range(source: .codex, now: now.addingTimeInterval(3600))
         #expect(next.upperBound - next.lowerBound == 2 * day)
@@ -574,7 +585,7 @@ extension HistoryCollector {
         defer { try? FileManager.default.removeItem(at: directory) }
         let friday = WorkAntigravityWeek.window(containing: now).end
         let jobStarted = friday.addingTimeInterval(-120)
-        let clock = OSAllocatedUnfairLock(initialState: friday.addingTimeInterval(-1))
+        let clock = FixtureValue(friday.addingTimeInterval(-1))
         let collector = HistoryCollector(fixtureDirectory: directory, observationDate: { clock.withLock { $0 } }) {
             host, _, source, range, _, _, _, _ in
             if source == .antigravity { clock.withLock { $0 = friday.addingTimeInterval(2) } }
@@ -731,23 +742,27 @@ extension HistoryCollector {
         try (a+"\n"+a+"\n").write(to:claude.appendingPathComponent("session.jsonl"),atomically:true,encoding:.utf8)
         let file = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/PromptFuelCore/History/Resources/history_projector.py")
         let script = try Data(contentsOf:file)
-        func run(_ source: HistorySource, raw: Bool = false) async throws -> HistoryPage {
+        func run(_ source: HistorySource, raw: Bool = false, host: HostID = .local) async throws -> HistoryPage {
             var args = ["-IB","-"]
             if raw {
                 // Exercise the Linux path against exactly the same fixture on systems that have the native CLI.
                 let driver = "import sys; ns={'__name__':'fixture'};exec(sys.stdin.buffer.read(),ns);s,e=map(int,sys.argv[3:5]);p=ns['Projection'](s,e);ns['scan_native'](ns['Path'].home(),'codex',p);print(ns['json'].dumps(ns['envelope'](p,'local','codex',0,'-')))"
                 args=["-IB","-c",driver]
             }
-            args += ["local",source.rawValue,String(start),String(start+day),"0","-"]
-            let r = try await ProcessRunner.run(URL(fileURLWithPath:"/usr/bin/python3"),arguments:args,input:script,environment:["HOME":root.path,"PATH":"/usr/bin:/bin"],timeout:50)
+            args += [host.rawValue,source.rawValue,String(start),String(start+day),"0","-"]
+            var environment = ["HOME":root.path,"PATH":"/usr/bin:/bin"]
+            if host != .local { environment["SSH_CONNECTION"] = "fixture" }
+            let r = try await ProcessRunner.run(URL(fileURLWithPath:"/usr/bin/python3"),arguments:args,input:script,environment:environment,timeout:50)
             #expect(r.status == 0)
             let output = String(decoding:r.output,as:UTF8.self)
             #expect(!output.contains(owner) && !output.contains("private@example.org") && !output.contains("secret-project"))
             let page = try JSONDecoder().decode(HistoryPage.self,from:r.output)
-            try page.validate(host:.local,source:source,range:start..<start+day,cursor:0,revision:nil)
+            try page.validate(host:host,source:source,range:start..<start+day,cursor:0,revision:nil)
             return page
         }
         let projected = try await run(.codex,raw:true), native = try await run(.codex), anthropic = try await run(.claude)
+        let peer = try await run(.codex, host: .peer1)
+        #expect(peer.rows == native.rows)
         #expect(native.rows.count == 1 && projected.rows.count == 1 && anthropic.rows.count == 1)
         #expect(native.rows.first?.id == projected.rows.first?.id && native.rows.first?.usage == projected.rows.first?.usage)
         #expect(native.rows.first?.tokenCount == 140 && anthropic.rows.first?.tokenCount == 180)

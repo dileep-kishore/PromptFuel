@@ -1,0 +1,23 @@
+{
+  "enabled" : [
+    "grok",
+    "claudeWork",
+    "codexWork",
+    "antigravityPersonal",
+    "codexPersonal",
+    "openRouter",
+    "antigravityWork"
+  ],
+  "order" : [
+    "claudeWork",
+    "codexPersonal",
+    "codexWork",
+    "antigravityWork",
+    "antigravityPersonal",
+    "grok",
+    "openRouter"
+  ],
+  "windows" : {
+    "claudeWork" : "Session"
+  }
+}

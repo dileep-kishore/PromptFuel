@@ -1,0 +1,20 @@
+{
+  "cached" : false,
+  "identity" : "synthetic-claude",
+  "inventory" : {
+    "items" : {
+      "_0" : [
+        {
+          "expiresAt" : 818251260,
+          "scope" : "weekly"
+        },
+        {
+          "scope" : "session"
+        }
+      ],
+      "partial" : true
+    }
+  },
+  "observedAt" : 818251200,
+  "source" : "Claude subscription OAuth"
+}

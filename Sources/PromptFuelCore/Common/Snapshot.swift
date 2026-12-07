@@ -32,7 +32,16 @@ public enum BillingID: String, Codable, CaseIterable, Sendable {
 public enum HostID: String, Codable, CaseIterable, Sendable {
     case local, peer1, peer2
     public var label: String {
-        switch self { case .local: return "This Mac"; case .peer1: return "Peer 1"; case .peer2: return "Peer 2" }
+        switch self {
+        case .local:
+#if os(Linux)
+            return "This device"
+#else
+            return "This Mac"
+#endif
+        case .peer1: return "Peer 1"
+        case .peer2: return "Peer 2"
+        }
     }
 }
 

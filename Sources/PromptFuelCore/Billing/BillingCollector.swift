@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 public struct BillingCollector: Sendable {
     typealias Fetch = @Sendable (URLRequest) async throws -> BillingHTTPReply

@@ -1,4 +1,8 @@
+#if os(Linux)
+import Glibc
+#else
 import Darwin
+#endif
 import Foundation
 import Testing
 @testable import PromptFuelCore
@@ -22,6 +26,28 @@ struct ProcessRunnerTests {
         #expect(result.errorOutput == Data(repeating: 121, count: 131072))
         let early = try await ProcessRunner.run(URL(fileURLWithPath: "/usr/bin/true"), arguments: [], input: input)
         #expect(early.status == 0)
+    }
+
+    @Test func childCannotInheritAnUnprotectedHostDescriptor() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("parent-only")
+        try Data().write(to: file)
+        let fd = open(file.path, O_RDONLY)
+        try #require(fd >= 0)
+        defer { close(fd) }
+        try #require(fcntl(fd, F_SETFD, 0) == 0)
+        let check = """
+        import os, sys
+        try:
+            inherited = os.path.samestat(os.fstat(int(sys.argv[1])), os.stat(sys.argv[2]))
+        except OSError:
+            inherited = False
+        sys.exit(int(inherited))
+        """
+        let result = try await ProcessRunner.run(URL(fileURLWithPath: "/usr/bin/python3"),
+                                                 arguments: ["-IBc", check, String(fd), file.path])
+        #expect(result.status == 0)
     }
 
     @Test func rejectsEitherOversizedStreamAtItsLimit() async throws {
@@ -62,7 +88,10 @@ struct ProcessRunnerTests {
         unrelated.executableURL = URL(fileURLWithPath: "/bin/sleep")
         unrelated.arguments = ["8"]
         try unrelated.run()
-        defer { if unrelated.isRunning { unrelated.terminate() }; unrelated.waitUntilExit() }
+        defer {
+            if unrelated.isRunning { kill(unrelated.processIdentifier, SIGKILL) }
+            unrelated.waitUntilExit()
+        }
 
         let record = directory.appendingPathComponent("children")
         let task = Task {

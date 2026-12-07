@@ -6,7 +6,7 @@ enum CodexQuotaCheck {
     case denied(String)
 
     init(snapshot: T3QuotaSnapshot?, instance: String, driver: String, owner: QuotaIdentity,
-         writerInstalledAt: Date?, now: Date) {
+         writer: QuotaWriter, now: Date) {
         guard let snapshot else {
             self = .transient("The selected profile has no readable T3 cache.")
             return
@@ -23,13 +23,13 @@ enum CodexQuotaCheck {
             self = .denied("The account did not supply a usable allowance.")
             return
         }
-        guard let writerInstalledAt else {
-            self = .transient("This T3 cache writer has not been verified for account changes.")
+        guard let writerInstalledAt = writer.activeSince else {
+            self = .transient(writer.diagnostic ?? "Waiting for a verified T3 writer.")
             return
         }
         guard snapshot.enabled == true, snapshot.status == "ready", snapshot.auth.status == "authenticated",
               snapshot.auth.email != nil, snapshot.auth.workspaceId != nil,
-              let checked = snapshot.checkedAt.flatMap(QuotaDate.parse), checked <= now.addingTimeInterval(60),
+              let checked = snapshot.checkedAt.flatMap(QuotaDate.parse), checked <= now.addingTimeInterval(writer.usesMacSources ? 60 : 0),
               checked >= writerInstalledAt else {
             self = .transient("Waiting for an account-bound reading from the verified T3 build.")
             return

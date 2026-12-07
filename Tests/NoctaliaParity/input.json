@@ -1,0 +1,1351 @@
+{
+  "accounts" : [
+    "antigravityPersonal",
+    {
+      "account" : "antigravityPersonal",
+      "details" : [
+
+      ],
+      "source" : "Selected T3 profile",
+      "state" : "unlimited",
+      "windows" : [
+
+      ]
+    },
+    "grok",
+    {
+      "account" : "grok",
+      "details" : [
+
+      ],
+      "identity" : "fixture-owner",
+      "observedAt" : 818251200,
+      "source" : "Offline Cursor fixture",
+      "state" : "measured",
+      "windows" : [
+        {
+          "label" : "Overall",
+          "remaining" : 76.25,
+          "reset" : 818553600,
+          "start" : 817948800
+        }
+      ]
+    },
+    "claudeWork",
+    {
+      "account" : "claudeWork",
+      "details" : [
+
+      ],
+      "identity" : "synthetic-claude",
+      "observedAt" : 818251200,
+      "source" : "Offline UI fixture",
+      "state" : "measured",
+      "windows" : [
+        {
+          "generalWeekly" : true,
+          "label" : "Weekly",
+          "remaining" : 62,
+          "reset" : 818553600,
+          "start" : 817948800
+        },
+        {
+          "label" : "Session",
+          "remaining" : 11,
+          "reset" : 818251260,
+          "start" : 818247600
+        }
+      ]
+    },
+    "codexWork",
+    {
+      "account" : "codexWork",
+      "details" : [
+
+      ],
+      "identity" : "fixture-owner-work",
+      "observedAt" : 818251200,
+      "source" : "Offline Work fixture",
+      "state" : "measured",
+      "windows" : [
+        {
+          "label" : "Session",
+          "remaining" : 55,
+          "reset" : 818553600,
+          "start" : 817948800
+        }
+      ]
+    },
+    "codexPersonal",
+    {
+      "account" : "codexPersonal",
+      "details" : [
+
+      ],
+      "identity" : "fixture-owner-personal",
+      "observedAt" : 818251200,
+      "source" : "Offline UI fixture",
+      "state" : "measured",
+      "windows" : [
+        {
+          "generalWeekly" : true,
+          "label" : "Weekly",
+          "remaining" : 28,
+          "reset" : 818553600,
+          "start" : 817948800
+        }
+      ]
+    },
+    "antigravityWork",
+    {
+      "account" : "antigravityWork",
+      "details" : [
+        {
+          "label" : "Completed model",
+          "value" : "gemini-3-pro"
+        }
+      ],
+      "observedAt" : 818251200,
+      "source" : "Completed T3 turn on this instance",
+      "state" : "observed",
+      "windows" : [
+
+      ]
+    }
+  ],
+  "billing" : [
+    "openAI",
+    {
+      "details" : [
+
+      ],
+      "observedAt" : 818251200,
+      "provider" : "openAI",
+      "publishedAt" : 818208000,
+      "spend30USD" : 32.25,
+      "spend7USD" : 9.25,
+      "spendPeriodEnd" : 818208000
+    },
+    "openRouter",
+    {
+      "balanceUSD" : 0,
+      "details" : [
+
+      ],
+      "keyBudgetUSD" : 19.5,
+      "observedAt" : 818251200,
+      "provider" : "openRouter",
+      "publishedAt" : 818208000,
+      "spend30USD" : 30.25,
+      "spend7USD" : 7.25,
+      "spendPeriodEnd" : 818208000
+    },
+    "anthropic",
+    {
+      "details" : [
+
+      ],
+      "observedAt" : 818251200,
+      "provider" : "anthropic",
+      "publishedAt" : 818204400,
+      "spend30USD" : 31.25,
+      "spend7USD" : 8.25,
+      "spendPeriodEnd" : 818208000
+    }
+  ],
+  "billingRevisions" : [
+    "anthropic",
+    "fixture-admin",
+    "openAI",
+    "fixture-organization",
+    "openRouter",
+    "fixture-wallet"
+  ],
+  "codexResetCredits" : [
+    "codexPersonal",
+    {
+      "cached" : false,
+      "identity" : "fixture-owner-personal",
+      "inventory" : {
+        "aggregate" : {
+          "count" : 2,
+          "nextExpiry" : 818553600
+        }
+      },
+      "observedAt" : 818251200,
+      "source" : "Offline Personal fixture"
+    },
+    "codexWork",
+    {
+      "cached" : false,
+      "identity" : "fixture-owner-work",
+      "inventory" : {
+        "aggregate" : {
+          "count" : 0
+        }
+      },
+      "observedAt" : 818251200,
+      "source" : "Offline Work fixture"
+    }
+  ],
+  "cursorBotAllowance" : {
+    "identity" : "fixture-owner",
+    "observedAt" : 818251200,
+    "remaining" : 73,
+    "reset" : 818553600,
+    "shared" : false
+  },
+  "history" : [
+    {
+      "accounts" : {
+        "Claude" : 33,
+        "Codex Unattributed" : 183
+      },
+      "buckets" : [
+        {
+          "date" : 817603200,
+          "partial" : true
+        },
+        {
+          "date" : 817689600,
+          "partial" : true
+        },
+        {
+          "date" : 817776000,
+          "partial" : true
+        },
+        {
+          "date" : 817862400,
+          "partial" : true
+        },
+        {
+          "date" : 817948800,
+          "partial" : true
+        },
+        {
+          "date" : 818035200,
+          "partial" : true,
+          "tokens" : 216
+        },
+        {
+          "date" : 818121600,
+          "partial" : true
+        }
+      ],
+      "coverage" : [
+        {
+          "host" : "local",
+          "lastSuccess" : 818251200,
+          "missing" : [
+            817603200,
+            817689600,
+            817776000,
+            817862400,
+            817948800,
+            818121600
+          ]
+        },
+        {
+          "host" : "peer1",
+          "lastSuccess" : 818251200,
+          "missing" : [
+            817603200,
+            817689600,
+            817776000,
+            817862400,
+            817948800,
+            818121600
+          ]
+        },
+        {
+          "host" : "peer2",
+          "lastSuccess" : 818251200,
+          "missing" : [
+            817603200,
+            817689600,
+            817776000,
+            817862400,
+            817948800,
+            818121600
+          ]
+        }
+      ],
+      "days" : 7,
+      "end" : 818208000,
+      "estimatedUSD" : 22.875,
+      "grokCoveredDays" : 0,
+      "grokFeedObservedAt" : 818207999,
+      "notes" : [
+        "Codex request logs omit the account that paid for each request.",
+        "Estimated API equivalent at T3 catalog rates dated Dec 6, 2026.",
+        "3 requests lack confirmed pricing.",
+        "Conflicting request IDs are excluded from recorded totals.",
+        "Grok counts are account-wide Cursor model/Bot labels. Independent client overlap is unavailable.",
+        "Conflicting Cursor requests are excluded from activity counts.",
+        "Grok activity has partial day coverage."
+      ],
+      "pricedRequests" : 3,
+      "start" : 817603200,
+      "totalRequests" : 6
+    },
+    {
+      "accounts" : {
+        "Claude" : 10,
+        "Codex Unattributed" : 100
+      },
+      "buckets" : [
+        {
+          "date" : 817603200,
+          "partial" : true
+        },
+        {
+          "date" : 817689600,
+          "partial" : true
+        },
+        {
+          "date" : 817776000,
+          "partial" : true
+        },
+        {
+          "date" : 817862400,
+          "partial" : true
+        },
+        {
+          "date" : 817948800,
+          "partial" : true
+        },
+        {
+          "date" : 818035200,
+          "partial" : true,
+          "tokens" : 110
+        },
+        {
+          "date" : 818121600,
+          "partial" : true
+        }
+      ],
+      "coverage" : [
+        {
+          "host" : "local",
+          "lastSuccess" : 818251200,
+          "missing" : [
+            817603200,
+            817689600,
+            817776000,
+            817862400,
+            817948800,
+            818121600
+          ]
+        }
+      ],
+      "days" : 7,
+      "end" : 818208000,
+      "estimatedUSD" : 12.5,
+      "grokBotRequests" : 1,
+      "grokCoveredDays" : 1,
+      "grokFeedObservedAt" : 818207999,
+      "grokModelRequests" : 1,
+      "grokRecordedRequests" : 1,
+      "host" : "local",
+      "notes" : [
+        "Codex request logs omit the account that paid for each request.",
+        "Estimated API equivalent at T3 catalog rates dated Dec 6, 2026.",
+        "1 requests lack confirmed pricing.",
+        "Conflicting request IDs are excluded from recorded totals.",
+        "Grok counts are account-wide Cursor model/Bot labels. Independent client overlap is unavailable.",
+        "Grok activity has partial day coverage."
+      ],
+      "pricedRequests" : 1,
+      "start" : 817603200,
+      "totalRequests" : 2
+    },
+    {
+      "accounts" : {
+        "Claude" : 11,
+        "Codex Unattributed" : 162
+      },
+      "buckets" : [
+        {
+          "date" : 817603200,
+          "partial" : true
+        },
+        {
+          "date" : 817689600,
+          "partial" : true
+        },
+        {
+          "date" : 817776000,
+          "partial" : true
+        },
+        {
+          "date" : 817862400,
+          "partial" : true
+        },
+        {
+          "date" : 817948800,
+          "partial" : true
+        },
+        {
+          "date" : 818035200,
+          "partial" : false,
+          "tokens" : 173
+        },
+        {
+          "date" : 818121600,
+          "partial" : true
+        }
+      ],
+      "coverage" : [
+        {
+          "host" : "peer1",
+          "lastSuccess" : 818251200,
+          "missing" : [
+            817603200,
+            817689600,
+            817776000,
+            817862400,
+            817948800,
+            818121600
+          ]
+        }
+      ],
+      "days" : 7,
+      "end" : 818208000,
+      "estimatedUSD" : 20.25,
+      "grokBotRequests" : 0,
+      "grokCoveredDays" : 1,
+      "grokFeedObservedAt" : 818207999,
+      "grokModelRequests" : 1,
+      "grokRecordedRequests" : 1,
+      "host" : "peer1",
+      "notes" : [
+        "Codex request logs omit the account that paid for each request.",
+        "Estimated API equivalent at T3 catalog rates dated Dec 6, 2026.",
+        "1 requests lack confirmed pricing.",
+        "Grok counts are account-wide Cursor model/Bot labels. Independent client overlap is unavailable.",
+        "Grok activity has partial day coverage."
+      ],
+      "pricedRequests" : 3,
+      "start" : 817603200,
+      "totalRequests" : 4
+    },
+    {
+      "accounts" : {
+        "Claude" : 12,
+        "Codex Unattributed" : 164
+      },
+      "buckets" : [
+        {
+          "date" : 817603200,
+          "partial" : true
+        },
+        {
+          "date" : 817689600,
+          "partial" : true
+        },
+        {
+          "date" : 817776000,
+          "partial" : true
+        },
+        {
+          "date" : 817862400,
+          "partial" : true
+        },
+        {
+          "date" : 817948800,
+          "partial" : true
+        },
+        {
+          "date" : 818035200,
+          "partial" : false,
+          "tokens" : 176
+        },
+        {
+          "date" : 818121600,
+          "partial" : true
+        }
+      ],
+      "coverage" : [
+        {
+          "host" : "peer2",
+          "lastSuccess" : 818251200,
+          "missing" : [
+            817603200,
+            817689600,
+            817776000,
+            817862400,
+            817948800,
+            818121600
+          ]
+        }
+      ],
+      "days" : 7,
+      "end" : 818208000,
+      "estimatedUSD" : 20.5,
+      "grokBotRequests" : 1,
+      "grokCoveredDays" : 1,
+      "grokFeedObservedAt" : 818207999,
+      "grokModelRequests" : 0,
+      "grokRecordedRequests" : 1,
+      "host" : "peer2",
+      "notes" : [
+        "Codex request logs omit the account that paid for each request.",
+        "Estimated API equivalent at T3 catalog rates dated Dec 6, 2026.",
+        "1 requests lack confirmed pricing.",
+        "Grok counts are account-wide Cursor model/Bot labels. Independent client overlap is unavailable.",
+        "Grok activity has partial day coverage."
+      ],
+      "pricedRequests" : 3,
+      "start" : 817603200,
+      "totalRequests" : 4
+    },
+    {
+      "accounts" : {
+        "Claude" : 66,
+        "Codex Unattributed" : 306
+      },
+      "buckets" : [
+        {
+          "date" : 815616000,
+          "partial" : true
+        },
+        {
+          "date" : 815702400,
+          "partial" : true
+        },
+        {
+          "date" : 815788800,
+          "partial" : true
+        },
+        {
+          "date" : 815875200,
+          "partial" : true
+        },
+        {
+          "date" : 815961600,
+          "partial" : true
+        },
+        {
+          "date" : 816048000,
+          "partial" : true
+        },
+        {
+          "date" : 816134400,
+          "partial" : true
+        },
+        {
+          "date" : 816220800,
+          "partial" : true
+        },
+        {
+          "date" : 816307200,
+          "partial" : true
+        },
+        {
+          "date" : 816393600,
+          "partial" : true
+        },
+        {
+          "date" : 816480000,
+          "partial" : true,
+          "tokens" : 156
+        },
+        {
+          "date" : 816566400,
+          "partial" : true
+        },
+        {
+          "date" : 816652800,
+          "partial" : true
+        },
+        {
+          "date" : 816739200,
+          "partial" : true
+        },
+        {
+          "date" : 816825600,
+          "partial" : true
+        },
+        {
+          "date" : 816912000,
+          "partial" : true
+        },
+        {
+          "date" : 816998400,
+          "partial" : true
+        },
+        {
+          "date" : 817084800,
+          "partial" : true
+        },
+        {
+          "date" : 817171200,
+          "partial" : true
+        },
+        {
+          "date" : 817257600,
+          "partial" : true
+        },
+        {
+          "date" : 817344000,
+          "partial" : true
+        },
+        {
+          "date" : 817430400,
+          "partial" : true
+        },
+        {
+          "date" : 817516800,
+          "partial" : true
+        },
+        {
+          "date" : 817603200,
+          "partial" : true
+        },
+        {
+          "date" : 817689600,
+          "partial" : true
+        },
+        {
+          "date" : 817776000,
+          "partial" : true
+        },
+        {
+          "date" : 817862400,
+          "partial" : true
+        },
+        {
+          "date" : 817948800,
+          "partial" : true
+        },
+        {
+          "date" : 818035200,
+          "partial" : true,
+          "tokens" : 216
+        },
+        {
+          "date" : 818121600,
+          "partial" : true
+        }
+      ],
+      "coverage" : [
+        {
+          "host" : "local",
+          "lastSuccess" : 818251200,
+          "missing" : [
+            815616000,
+            815702400,
+            815788800,
+            815875200,
+            815961600,
+            816048000,
+            816134400,
+            816220800,
+            816307200,
+            816393600,
+            816566400,
+            816652800,
+            816739200,
+            816825600,
+            816912000,
+            816998400,
+            817084800,
+            817171200,
+            817257600,
+            817344000,
+            817430400,
+            817516800,
+            817603200,
+            817689600,
+            817776000,
+            817862400,
+            817948800,
+            818121600
+          ]
+        },
+        {
+          "host" : "peer1",
+          "lastSuccess" : 818251200,
+          "missing" : [
+            815616000,
+            815702400,
+            815788800,
+            815875200,
+            815961600,
+            816048000,
+            816134400,
+            816220800,
+            816307200,
+            816393600,
+            816566400,
+            816652800,
+            816739200,
+            816825600,
+            816912000,
+            816998400,
+            817084800,
+            817171200,
+            817257600,
+            817344000,
+            817430400,
+            817516800,
+            817603200,
+            817689600,
+            817776000,
+            817862400,
+            817948800,
+            818121600
+          ]
+        },
+        {
+          "host" : "peer2",
+          "lastSuccess" : 818251200,
+          "missing" : [
+            815616000,
+            815702400,
+            815788800,
+            815875200,
+            815961600,
+            816048000,
+            816134400,
+            816220800,
+            816307200,
+            816393600,
+            816566400,
+            816652800,
+            816739200,
+            816825600,
+            816912000,
+            816998400,
+            817084800,
+            817171200,
+            817257600,
+            817344000,
+            817430400,
+            817516800,
+            817603200,
+            817689600,
+            817776000,
+            817862400,
+            817948800,
+            818121600
+          ]
+        }
+      ],
+      "days" : 30,
+      "end" : 818208000,
+      "estimatedUSD" : 38.25,
+      "grokCoveredDays" : 0,
+      "grokFeedObservedAt" : 818207999,
+      "notes" : [
+        "Codex request logs omit the account that paid for each request.",
+        "Estimated API equivalent at T3 catalog rates dated Dec 6, 2026.",
+        "6 requests lack confirmed pricing.",
+        "Conflicting request IDs are excluded from recorded totals.",
+        "Grok counts are account-wide Cursor model/Bot labels. Independent client overlap is unavailable.",
+        "Conflicting Cursor requests are excluded from activity counts.",
+        "Grok activity has partial day coverage."
+      ],
+      "pricedRequests" : 6,
+      "start" : 815616000,
+      "totalRequests" : 12
+    },
+    {
+      "accounts" : {
+        "Claude" : 20,
+        "Codex Unattributed" : 140
+      },
+      "buckets" : [
+        {
+          "date" : 815616000,
+          "partial" : true
+        },
+        {
+          "date" : 815702400,
+          "partial" : true
+        },
+        {
+          "date" : 815788800,
+          "partial" : true
+        },
+        {
+          "date" : 815875200,
+          "partial" : true
+        },
+        {
+          "date" : 815961600,
+          "partial" : true
+        },
+        {
+          "date" : 816048000,
+          "partial" : true
+        },
+        {
+          "date" : 816134400,
+          "partial" : true
+        },
+        {
+          "date" : 816220800,
+          "partial" : true
+        },
+        {
+          "date" : 816307200,
+          "partial" : true
+        },
+        {
+          "date" : 816393600,
+          "partial" : true
+        },
+        {
+          "date" : 816480000,
+          "partial" : true,
+          "tokens" : 50
+        },
+        {
+          "date" : 816566400,
+          "partial" : true
+        },
+        {
+          "date" : 816652800,
+          "partial" : true
+        },
+        {
+          "date" : 816739200,
+          "partial" : true
+        },
+        {
+          "date" : 816825600,
+          "partial" : true
+        },
+        {
+          "date" : 816912000,
+          "partial" : true
+        },
+        {
+          "date" : 816998400,
+          "partial" : true
+        },
+        {
+          "date" : 817084800,
+          "partial" : true
+        },
+        {
+          "date" : 817171200,
+          "partial" : true
+        },
+        {
+          "date" : 817257600,
+          "partial" : true
+        },
+        {
+          "date" : 817344000,
+          "partial" : true
+        },
+        {
+          "date" : 817430400,
+          "partial" : true
+        },
+        {
+          "date" : 817516800,
+          "partial" : true
+        },
+        {
+          "date" : 817603200,
+          "partial" : true
+        },
+        {
+          "date" : 817689600,
+          "partial" : true
+        },
+        {
+          "date" : 817776000,
+          "partial" : true
+        },
+        {
+          "date" : 817862400,
+          "partial" : true
+        },
+        {
+          "date" : 817948800,
+          "partial" : true
+        },
+        {
+          "date" : 818035200,
+          "partial" : true,
+          "tokens" : 110
+        },
+        {
+          "date" : 818121600,
+          "partial" : true
+        }
+      ],
+      "coverage" : [
+        {
+          "host" : "local",
+          "lastSuccess" : 818251200,
+          "missing" : [
+            815616000,
+            815702400,
+            815788800,
+            815875200,
+            815961600,
+            816048000,
+            816134400,
+            816220800,
+            816307200,
+            816393600,
+            816566400,
+            816652800,
+            816739200,
+            816825600,
+            816912000,
+            816998400,
+            817084800,
+            817171200,
+            817257600,
+            817344000,
+            817430400,
+            817516800,
+            817603200,
+            817689600,
+            817776000,
+            817862400,
+            817948800,
+            818121600
+          ]
+        }
+      ],
+      "days" : 30,
+      "end" : 818208000,
+      "estimatedUSD" : 17.5,
+      "grokBotRequests" : 2,
+      "grokCoveredDays" : 2,
+      "grokFeedObservedAt" : 818207999,
+      "grokModelRequests" : 2,
+      "grokRecordedRequests" : 2,
+      "host" : "local",
+      "notes" : [
+        "Codex request logs omit the account that paid for each request.",
+        "Estimated API equivalent at T3 catalog rates dated Dec 6, 2026.",
+        "2 requests lack confirmed pricing.",
+        "Conflicting request IDs are excluded from recorded totals.",
+        "Grok counts are account-wide Cursor model/Bot labels. Independent client overlap is unavailable.",
+        "Grok activity has partial day coverage."
+      ],
+      "pricedRequests" : 2,
+      "start" : 815616000,
+      "totalRequests" : 4
+    },
+    {
+      "accounts" : {
+        "Claude" : 22,
+        "Codex Unattributed" : 324
+      },
+      "buckets" : [
+        {
+          "date" : 815616000,
+          "partial" : true
+        },
+        {
+          "date" : 815702400,
+          "partial" : true
+        },
+        {
+          "date" : 815788800,
+          "partial" : true
+        },
+        {
+          "date" : 815875200,
+          "partial" : true
+        },
+        {
+          "date" : 815961600,
+          "partial" : true
+        },
+        {
+          "date" : 816048000,
+          "partial" : true
+        },
+        {
+          "date" : 816134400,
+          "partial" : true
+        },
+        {
+          "date" : 816220800,
+          "partial" : true
+        },
+        {
+          "date" : 816307200,
+          "partial" : true
+        },
+        {
+          "date" : 816393600,
+          "partial" : true
+        },
+        {
+          "date" : 816480000,
+          "partial" : false,
+          "tokens" : 173
+        },
+        {
+          "date" : 816566400,
+          "partial" : true
+        },
+        {
+          "date" : 816652800,
+          "partial" : true
+        },
+        {
+          "date" : 816739200,
+          "partial" : true
+        },
+        {
+          "date" : 816825600,
+          "partial" : true
+        },
+        {
+          "date" : 816912000,
+          "partial" : true
+        },
+        {
+          "date" : 816998400,
+          "partial" : true
+        },
+        {
+          "date" : 817084800,
+          "partial" : true
+        },
+        {
+          "date" : 817171200,
+          "partial" : true
+        },
+        {
+          "date" : 817257600,
+          "partial" : true
+        },
+        {
+          "date" : 817344000,
+          "partial" : true
+        },
+        {
+          "date" : 817430400,
+          "partial" : true
+        },
+        {
+          "date" : 817516800,
+          "partial" : true
+        },
+        {
+          "date" : 817603200,
+          "partial" : true
+        },
+        {
+          "date" : 817689600,
+          "partial" : true
+        },
+        {
+          "date" : 817776000,
+          "partial" : true
+        },
+        {
+          "date" : 817862400,
+          "partial" : true
+        },
+        {
+          "date" : 817948800,
+          "partial" : true
+        },
+        {
+          "date" : 818035200,
+          "partial" : false,
+          "tokens" : 173
+        },
+        {
+          "date" : 818121600,
+          "partial" : true
+        }
+      ],
+      "coverage" : [
+        {
+          "host" : "peer1",
+          "lastSuccess" : 818251200,
+          "missing" : [
+            815616000,
+            815702400,
+            815788800,
+            815875200,
+            815961600,
+            816048000,
+            816134400,
+            816220800,
+            816307200,
+            816393600,
+            816566400,
+            816652800,
+            816739200,
+            816825600,
+            816912000,
+            816998400,
+            817084800,
+            817171200,
+            817257600,
+            817344000,
+            817430400,
+            817516800,
+            817603200,
+            817689600,
+            817776000,
+            817862400,
+            817948800,
+            818121600
+          ]
+        }
+      ],
+      "days" : 30,
+      "end" : 818208000,
+      "estimatedUSD" : 40.5,
+      "grokBotRequests" : 0,
+      "grokCoveredDays" : 2,
+      "grokFeedObservedAt" : 818207999,
+      "grokModelRequests" : 2,
+      "grokRecordedRequests" : 2,
+      "host" : "peer1",
+      "notes" : [
+        "Codex request logs omit the account that paid for each request.",
+        "Estimated API equivalent at T3 catalog rates dated Dec 6, 2026.",
+        "2 requests lack confirmed pricing.",
+        "Grok counts are account-wide Cursor model/Bot labels. Independent client overlap is unavailable.",
+        "Grok activity has partial day coverage."
+      ],
+      "pricedRequests" : 6,
+      "start" : 815616000,
+      "totalRequests" : 8
+    },
+    {
+      "accounts" : {
+        "Claude" : 24,
+        "Codex Unattributed" : 328
+      },
+      "buckets" : [
+        {
+          "date" : 815616000,
+          "partial" : true
+        },
+        {
+          "date" : 815702400,
+          "partial" : true
+        },
+        {
+          "date" : 815788800,
+          "partial" : true
+        },
+        {
+          "date" : 815875200,
+          "partial" : true
+        },
+        {
+          "date" : 815961600,
+          "partial" : true
+        },
+        {
+          "date" : 816048000,
+          "partial" : true
+        },
+        {
+          "date" : 816134400,
+          "partial" : true
+        },
+        {
+          "date" : 816220800,
+          "partial" : true
+        },
+        {
+          "date" : 816307200,
+          "partial" : true
+        },
+        {
+          "date" : 816393600,
+          "partial" : true
+        },
+        {
+          "date" : 816480000,
+          "partial" : false,
+          "tokens" : 176
+        },
+        {
+          "date" : 816566400,
+          "partial" : true
+        },
+        {
+          "date" : 816652800,
+          "partial" : true
+        },
+        {
+          "date" : 816739200,
+          "partial" : true
+        },
+        {
+          "date" : 816825600,
+          "partial" : true
+        },
+        {
+          "date" : 816912000,
+          "partial" : true
+        },
+        {
+          "date" : 816998400,
+          "partial" : true
+        },
+        {
+          "date" : 817084800,
+          "partial" : true
+        },
+        {
+          "date" : 817171200,
+          "partial" : true
+        },
+        {
+          "date" : 817257600,
+          "partial" : true
+        },
+        {
+          "date" : 817344000,
+          "partial" : true
+        },
+        {
+          "date" : 817430400,
+          "partial" : true
+        },
+        {
+          "date" : 817516800,
+          "partial" : true
+        },
+        {
+          "date" : 817603200,
+          "partial" : true
+        },
+        {
+          "date" : 817689600,
+          "partial" : true
+        },
+        {
+          "date" : 817776000,
+          "partial" : true
+        },
+        {
+          "date" : 817862400,
+          "partial" : true
+        },
+        {
+          "date" : 817948800,
+          "partial" : true
+        },
+        {
+          "date" : 818035200,
+          "partial" : false,
+          "tokens" : 176
+        },
+        {
+          "date" : 818121600,
+          "partial" : true
+        }
+      ],
+      "coverage" : [
+        {
+          "host" : "peer2",
+          "lastSuccess" : 818251200,
+          "missing" : [
+            815616000,
+            815702400,
+            815788800,
+            815875200,
+            815961600,
+            816048000,
+            816134400,
+            816220800,
+            816307200,
+            816393600,
+            816566400,
+            816652800,
+            816739200,
+            816825600,
+            816912000,
+            816998400,
+            817084800,
+            817171200,
+            817257600,
+            817344000,
+            817430400,
+            817516800,
+            817603200,
+            817689600,
+            817776000,
+            817862400,
+            817948800,
+            818121600
+          ]
+        }
+      ],
+      "days" : 30,
+      "end" : 818208000,
+      "estimatedUSD" : 41,
+      "grokBotRequests" : 2,
+      "grokCoveredDays" : 2,
+      "grokFeedObservedAt" : 818207999,
+      "grokModelRequests" : 0,
+      "grokRecordedRequests" : 2,
+      "host" : "peer2",
+      "notes" : [
+        "Codex request logs omit the account that paid for each request.",
+        "Estimated API equivalent at T3 catalog rates dated Dec 6, 2026.",
+        "2 requests lack confirmed pricing.",
+        "Grok counts are account-wide Cursor model/Bot labels. Independent client overlap is unavailable.",
+        "Grok activity has partial day coverage."
+      ],
+      "pricedRequests" : 6,
+      "start" : 815616000,
+      "totalRequests" : 8
+    }
+  ],
+  "historyScope" : {
+    "peer1" : "peer1-5f29e23fd38c423996bef4450ba56aa16e11f06e926ddb0828b5d9649064b9b9.plist",
+    "peer2" : "peer2-90b7bd01319812c22b8a37b3170d3026955a4e640bb9b216acf9db468475bc06.plist"
+  },
+  "statuses" : {
+    "codexPersonal" : {
+      "lastSuccess" : 818251110,
+      "staleAfter" : 818251200
+    }
+  },
+  "workAntigravityWeek" : {
+    "conflictedRequests" : 0,
+    "coverage" : [
+      {
+        "available" : true,
+        "checkedAt" : 818064000,
+        "host" : "local",
+        "observedAt" : 818064000,
+        "requestCount" : 50
+      },
+      {
+        "available" : true,
+        "checkedAt" : 818064000,
+        "host" : "peer1",
+        "observedAt" : 818064000,
+        "requestCount" : 50
+      },
+      {
+        "available" : false,
+        "host" : "peer2",
+        "requestCount" : 0
+      }
+    ],
+    "end" : 818668800,
+    "estimatedSpendUSD" : 30,
+    "pricedRequestCount" : 84,
+    "pricingDate" : 818251200,
+    "requestCount" : 100,
+    "start" : 818064000,
+    "tokens" : 12345000
+  }
+}

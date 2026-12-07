@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 public struct HistoryHosts: Sendable {
@@ -18,7 +17,7 @@ public struct HistoryHosts: Sendable {
 
     func alias(for host: HostID) -> String? { aliases[host] }
 
-    private static func isAlias(_ value: String) -> Bool {
+    public static func isAlias(_ value: String) -> Bool {
         let bytes = value.utf8
         func alphanumeric(_ byte: UInt8) -> Bool {
             (48...57).contains(byte) || (65...90).contains(byte) || (97...122).contains(byte)
@@ -30,7 +29,7 @@ public struct HistoryHosts: Sendable {
     // An old peer's ledger stays on disk if its slot is reassigned.
     public func ledgerName(for host: HostID) -> String {
         guard let alias = aliases[host] else { return host.rawValue + ".plist" }
-        let digest = SHA256.hash(data: Data(alias.lowercased().utf8)).map { String(format: "%02x", $0) }.joined()
+        let digest = PromptFuelDigest.sha256(Data(alias.lowercased().utf8))
         return host.rawValue + "-" + digest + ".plist"
     }
 

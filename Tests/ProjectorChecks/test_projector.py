@@ -513,29 +513,45 @@ class ProjectorChecks(unittest.TestCase):
             self.assertEqual(len(partial.rows), 1)
             self.assertIn("incomplete", partial.notes)
 
-    def test_nonzero_cli_is_not_an_overflow(self):
+    def test_cli_preserves_results_errors_and_overflow(self):
         with tempfile.TemporaryDirectory() as temp:
             home = Path(temp)
             exe = home / "codexbar"
-            exe.write_text("#!/bin/sh\necho 'Unknown option' >&2\nexit 64\n")
-            exe.chmod(0o700)
-            try:
-                P["run_cli"](exe, home, START, START + 30 * DAY)
-            except P["TransferLimit"]:
-                self.fail(
-                    "An incompatible CLI would retry successively smaller date ranges."
-                )
-            except (ValueError, RuntimeError, OSError):
-                pass
-            else:
-                self.fail("Unknown CLI output cannot represent a valid ledger.")
-            exe.write_text("#!/bin/sh\nprintf 123456\n")
-            globals_ = P["run_cli"].__globals__
-            with (
-                patch.dict(globals_, MAX_LEDGER=4),
-                self.assertRaises(P["TransferLimit"]),
-            ):
-                P["run_cli"](exe, home, START, START + 30 * DAY)
+            exe.touch(mode=0o700)
+            run = P["run_cli"]
+            for connection in ("", "test"):
+                with self.subTest(connection=connection), patch.dict(
+                    os.environ, SSH_CONNECTION=connection
+                ):
+                    exe.write_text("#!/bin/sh\nprintf '%s' '{\"records\":[]}'\nexec >&-\n")
+                    self.assertEqual(run(exe, home, START, START + DAY), {"records": []})
+                    exe.write_text("#!/bin/sh\nexit 64\n")
+                    with self.assertRaisesRegex(ValueError, "native ledger unavailable"):
+                        run(exe, home, START, START + DAY)
+                    exe.write_text("#!/bin/sh\nprintf 123456\n")
+                    with (
+                        patch.dict(run.__globals__, MAX_LEDGER=4),
+                        self.assertRaises(P["TransferLimit"]),
+                    ):
+                        run(exe, home, START, START + 30 * DAY)
+
+            exe.write_text(
+                "#!/usr/bin/python3\nimport os\n"
+                "reader, writer = os.pipe()\n"
+                "if os.fork() == 0:\n"
+                "    os.close(1)\n    os.close(writer)\n    os.read(reader, 1)\n    os._exit(0)\n"
+                "os.write(1, b'{}')\nos._exit(0)\n"
+            )
+            with patch.dict(os.environ, SSH_CONNECTION="test"):
+                self.assertEqual(run(exe, home, START, START + DAY), {})
+                with (
+                    patch.object(os, "killpg", side_effect=PermissionError("signal denied")),
+                    self.assertRaisesRegex(PermissionError, "signal denied"),
+                    P["cli_process"](["/bin/sleep", "5"], {}) as (child, _),
+                ):
+                    self.addCleanup(child.wait, timeout=2)
+                    self.addCleanup(child.kill)
+                    self.assertIsNone(child.poll())
 
     def test_unknown_tier_is_unpriced(self):
         native = P["native_row"](

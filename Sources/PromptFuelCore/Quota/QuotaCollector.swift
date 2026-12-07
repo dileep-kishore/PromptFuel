@@ -1,47 +1,58 @@
+#if os(macOS)
 import Darwin
+#endif
 import Foundation
 
 /// Reads existing profile evidence without starting a provider process.
 public struct QuotaCollector: Sendable {
     private let home: URL
     private let bindingDirectory: URL
-    private struct Writer: Sendable {
-        var version: String
-        var installed: Date
-    }
-    private let writer: @Sendable () -> Writer?
-    private var verifiedWriterDate: Date? {
-        writer().flatMap { $0.version == "0.1.14-nightly.20261205.5772" ? $0.installed : nil }
-    }
+    private static let verifiedMacVersion = "0.1.14-nightly.20261205.5772"
+    private let writer: @Sendable () -> QuotaWriter
+
+    public func codexWriterDiagnostic() -> String? { writer().diagnostic }
 
     private var t3: URL { home.appendingPathComponent(".t3", isDirectory: true) }
 
     public init() {
-        let home = FileManager.default.homeDirectoryForCurrentUser
+        let home = PromptFuelPaths.homeDirectory
         self.init(home:home, bindingDirectory:PromptFuelPaths.bindingsDirectory)
     }
 
     public init(home: URL, bindingDirectory: URL) {
         self.home = home
         self.bindingDirectory = bindingDirectory
+#if os(Linux)
+        self.writer = { LinuxQuotaWriter.inspect() }
+#else
         self.writer = { Self.installedWriter() }
+#endif
     }
 
     init(home: URL, bindingDirectory: URL, writerVersion: String?, writerInstalledAt: Date = .distantPast) {
-        self.home = home
-        self.bindingDirectory = bindingDirectory
-        self.writer = { writerVersion.map { Writer(version: $0, installed: writerInstalledAt) } }
+        self.init(home: home, bindingDirectory: bindingDirectory, writer: {
+            .mac(writerVersion == Self.verifiedMacVersion ? writerInstalledAt : nil)
+        })
     }
 
-    private static func installedWriter() -> Writer? {
+    init(home: URL, bindingDirectory: URL, writer: @escaping @Sendable () -> QuotaWriter) {
+        self.home = home
+        self.bindingDirectory = bindingDirectory
+        self.writer = writer
+    }
+
+#if os(macOS)
+    private static func installedWriter() -> QuotaWriter {
         struct Info: Decodable { let CFBundleVersion: String }
         let bundle = URL(fileURLWithPath: "/Applications/T3 Code (Nightly).app")
         var attributes = stat()
         guard stat(bundle.path, &attributes) == 0,
               let data = try? QuotaFile.read(bundle.appendingPathComponent("Contents/Info.plist")),
-              let info = try? PropertyListDecoder().decode(Info.self, from: data) else { return nil }
-        return Writer(version: info.CFBundleVersion, installed: Date(timeIntervalSince1970: Double(attributes.st_ctimespec.tv_sec)))
+              let info = try? PropertyListDecoder().decode(Info.self, from: data),
+              info.CFBundleVersion == verifiedMacVersion else { return .mac(nil) }
+        return .mac(Date(timeIntervalSince1970: Double(attributes.st_ctimespec.tv_sec)))
     }
+#endif
 
     public func restoringQuotaAccounts(in saved: AppSnapshot, now: Date = Date()) async -> AppSnapshot {
         await Task.detached(priority: .utility) { self.restoredSnapshot(saved, at: now) }.value
@@ -49,7 +60,7 @@ public struct QuotaCollector: Sendable {
 
     public func readCodexCredits(_ account: AccountID, now: Date, previous: ResetCreditReading?) async throws -> ResetCreditReading? {
         let reader = CodexResetCreditSource(home: home, bindings: QuotaBindings(directory: bindingDirectory),
-                                            writerInstalledAt: verifiedWriterDate)
+                                            writer: writer)
         return try reader.read(account, now: now, previous: previous)
     }
 
@@ -57,7 +68,7 @@ public struct QuotaCollector: Sendable {
         await Task.detached(priority: .utility) {
             var restored = saved
             let reader = CodexResetCreditSource(home: home, bindings: QuotaBindings(directory: bindingDirectory, allowEnrollment: false),
-                                                writerInstalledAt: verifiedWriterDate)
+                                                writer: writer)
             var current: [AccountID: ResetCreditReading] = [:]
             let policy = AdaptiveRefreshPolicyCore().nextDelay(for: .init(now: now, lastMenuOpenAt: nil,
                 lowPowerModeEnabled: false, thermalPressure: .nominal))
@@ -181,7 +192,8 @@ public struct QuotaCollector: Sendable {
             guard settings.providerInstances.values.filter({ $0.driver == "cursor" && $0.enabled != false }).count == 1 else {
                 return unknown("More than one enabled Cursor profile can supply these quota checks.")
             }
-            let activeWriter = verifiedWriterDate
+            let platform = writer()
+            let activeWriter = platform.usesMacSources ? platform.activeSince : nil
             var reading = try CursorProfileQuota(home: home, snapshotURL: url).reading(
                 bindings: bindings, writerInstalledAt: activeWriter, now: now, previous: previous)
             if let activity = ModelObservation.latest(instance: instance.id, driver: instance.row.driver,
@@ -192,8 +204,8 @@ public struct QuotaCollector: Sendable {
             }
             return reading
         }
-        let snapshot = try? QuotaFile.decode(T3QuotaSnapshot.self, at: url, maximum: 4 << 20)
         if account == .claudeWork {
+            let snapshot = try? QuotaFile.decode(T3QuotaSnapshot.self, at: url, maximum: 4 << 20)
             guard let cache = try? QuotaFile.decode(ClaudeProfileQuota.self, at: home.appendingPathComponent(".claude.json"), maximum: 8 << 20) else {
                 return unknown("Waiting for a readable selected Claude Code profile.")
             }
@@ -220,11 +232,18 @@ public struct QuotaCollector: Sendable {
         guard existing != false else {
             return unknown("Account changed. Restore the selected profile to read this pin.")
         }
-        let continuity = QuotaContinuity(account: account, identity: identity, bound: existing == true, previous: previous)
+        let currentWriter = writer()
+        if case .linuxBlocked(let reason) = currentWriter { return unknown(reason) }
+        let mayKeep = currentWriter.acceptsPrevious(source: previous?.source, observedAt: previous?.observedAt, now: now)
+        let continuity = QuotaContinuity(account: account, identity: identity, bound: existing == true && mayKeep, previous: previous)
+        let snapshot = try? QuotaFile.decode(T3QuotaSnapshot.self, at: url, maximum: 4 << 20)
         func savedOrStale(_ reason: String) throws -> AccountReading {
             let saved = home.appendingPathComponent("Library/Application Support/CodexBar/codex-account-snapshots.json")
             guard (try? readIdentity()) == selected else { return unknown("The selected account changed during this read.") }
-            guard let file = try? QuotaFile.decode(CodexBarProfileQuota.self, at: saved, maximum: 4 << 20),
+            guard currentWriter.usesMacSources || writer() == currentWriter else {
+                return unknown("The selected Codex account or T3 writer changed during this read.")
+            }
+            guard currentWriter.usesMacSources, let file = try? QuotaFile.decode(CodexBarProfileQuota.self, at: saved, maximum: 4 << 20),
                   let reading = file.reading(for: account, owner: selected, now: now) else {
                 return try continuity.transient(unknown(reason))
             }
@@ -236,7 +255,7 @@ public struct QuotaCollector: Sendable {
 
         guard (try? readIdentity()) == selected else { return unknown("The selected account changed during this read.") }
         let check = CodexQuotaCheck(snapshot: snapshot, instance: instance.id, driver: instance.row.driver,
-                                   owner: selected, writerInstalledAt: verifiedWriterDate, now: now)
+                                   owner: selected, writer: currentWriter, now: now)
         let limits: T3QuotaSnapshot.Limits
         let timestamp: Date
         switch check {
@@ -268,6 +287,15 @@ public struct QuotaCollector: Sendable {
                                        start: start, reset: reset, kind: metric.kind, generalWeekly: metric.codexGeneralWeekly))
         }
 
+        let stillSelected = {
+            guard let settings = try? QuotaFile.decode(QuotaSettings.self, at: t3.appendingPathComponent("userdata/settings.json")),
+                  let current = settings.selected(account, home: home) else { return false }
+            return current.id == instance.id && current.row.enabled != false && current.row.usageAccess == "allowed" &&
+                (try? readIdentity()) == selected && (try? QuotaIdentity.codex(profile: other))?.digest != identity
+        }
+        guard currentWriter.usesMacSources || (stillSelected() && writer() == currentWriter) else {
+            return unknown("The selected Codex account or T3 writer changed during this read.")
+        }
         guard try bindings.matchesOrEnrolls(account, digest: identity) else {
             return unknown("Account changed. Restore the selected profile to read this pin.")
         }

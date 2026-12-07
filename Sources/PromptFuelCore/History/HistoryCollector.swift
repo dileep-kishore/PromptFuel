@@ -1,5 +1,9 @@
 import Foundation
+#if os(Linux)
+import Glibc
+#else
 import Darwin
+#endif
 
 public actor HistoryCollector {
     typealias PageReader = @Sendable (HostID, HistoryHosts, HistorySource, Range<Int64>, Int, String?, Bool, TimeInterval) async throws -> HistoryPage
@@ -117,9 +121,24 @@ public actor HistoryCollector {
         return (URL(fileURLWithPath: "/usr/bin/ssh"), args + arguments)
     }
 
+    private static var projectorURL: URL? {
+#if os(Linux)
+        // SwiftPM's generated accessor can fall back to an unrelated build tree, or trap when a package is incomplete.
+        guard let executable = try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe") else { return nil }
+        let directory = URL(fileURLWithPath: executable).deletingLastPathComponent()
+        for name in ["PromptFuel_PromptFuelCore.bundle", "PromptFuel_PromptFuelCore.resources"] {
+            let file = directory.appendingPathComponent(name).appendingPathComponent("history_projector.py")
+            if FileManager.default.isReadableFile(atPath: file.path) { return file }
+        }
+        return nil
+#else
+        return Bundle.module.url(forResource: "history_projector", withExtension: "py")
+#endif
+    }
+
     private static func page(host: HostID, hosts: HistoryHosts, source: HistorySource, range: Range<Int64>,
                              offset: Int, revision: String?, fixture: Bool = false, timeout: TimeInterval = 65) async throws -> HistoryPage {
-        guard let scriptURL = Bundle.module.url(forResource: "history_projector", withExtension: "py"),
+        guard let scriptURL = projectorURL,
               (0...(source == .antigravity ? 200_000 : 100_000)).contains(offset), revision.map(HistoryLedger.digest) ?? true
         else { throw HistoryError.invalid }
         let script = try Data(contentsOf: scriptURL)

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 struct BillingHTTPReply: Sendable {
     let data: Data
@@ -9,6 +12,7 @@ struct BillingHTTPReply: Sendable {
 enum BillingHTTP {
     static let byteLimit = 4 * 1024 * 1024
 
+    #if !os(Linux)
     final class NoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         func urlSession(_ session: URLSession, task: URLSessionTask,
                         willPerformHTTPRedirection response: HTTPURLResponse,
@@ -54,6 +58,12 @@ enum BillingHTTP {
             throw SourceFailure.unavailable("Billing service could not be reached.")
         }
     }
+
+    #else
+    static func fetch(_ request: URLRequest) async throws -> BillingHTTPReply {
+        try await LinuxBillingHTTP.fetch(request)
+    }
+    #endif
 
     static var tooLarge: SourceFailure { .unavailable("Billing report exceeded its size limit.") }
 

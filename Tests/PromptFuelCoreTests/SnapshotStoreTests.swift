@@ -96,3 +96,44 @@ extension SnapshotStoreTests {
         #expect(restored.statuses[BillingID.openRouter.rawValue] == nil)
     }
 }
+
+extension SnapshotStoreTests {
+    @MainActor @Test func lockedBillingRetainsHoldUntilTheCredentialCanBeVerified() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let hold = Date.now.addingTimeInterval(300)
+        let wallet = BillingID.openRouter
+        var original = AppSnapshot()
+        original.bindBilling(wallet, to: "original")
+        original.statuses[wallet.rawValue] = SourceStatus(retryAt: hold)
+        original.billing[wallet] = BillingReading(provider: wallet, balanceUSD: 42)
+        try await SnapshotStore(directory: folder).save(original, sequence: 1)
+
+        var binding = CollectionBillingAccess.unavailable
+        let model = CollectionController(offline: true, fixtureDirectory: folder, historyHosts: HistoryHosts(),
+                                         billingAccess: { $0 == wallet ? binding : .absent })
+        defer { model.stop() }
+        model.start()
+        await model.waitForInitialLoad()
+        #expect(model.loadState == .ready)
+        func balanceForDisplay() -> Double? {
+            var display = model.snapshot
+            display.hideUnverifiedBilling { $0 == wallet ? binding : .absent }
+            return display.billing[wallet]?.balanceUSD
+        }
+        #expect(balanceForDisplay() == nil)
+        #expect(model.snapshot.statuses[wallet.rawValue]?.retryAt == hold)
+        binding = .verified("original")
+        model.reconcileBilling(wallet)
+        #expect(balanceForDisplay() == 42)
+        #expect(model.snapshot.statuses[wallet.rawValue]?.retryAt == hold)
+        binding = .verified("replacement")
+        model.reconcileBilling(wallet)
+        #expect(balanceForDisplay() == nil)
+        #expect(model.snapshot.billingRevisions?[wallet] == "replacement")
+        #expect(model.snapshot.statuses[wallet.rawValue] == nil)
+        binding = .absent
+        model.reconcileBilling(wallet)
+        #expect(model.snapshot.billingRevisions?[wallet] == nil)
+    }
+}

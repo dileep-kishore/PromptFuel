@@ -1,6 +1,11 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+#if canImport(Security)
 import LocalAuthentication
 import Security
+#endif
 
 public struct CursorBotAllowance: Codable, Equatable, Sendable {
     public let identity: String
@@ -21,15 +26,22 @@ public struct CursorBotAllowance: Codable, Equatable, Sendable {
 }
 
 public struct CursorBotDashboard: Sendable {
+    private var backendAvailable = true
     private let home: URL
     private let bindingsDirectory: URL
     private let credential: @Sendable (Bool) throws -> String
     private let fetch: @Sendable (URLRequest) async throws -> BillingHTTPReply
 
     public init() {
-        let home = FileManager.default.homeDirectoryForCurrentUser
+        let home = PromptFuelPaths.homeDirectory
+        #if os(Linux)
+        self.init(home: home, bindingsDirectory: PromptFuelPaths.bindingsDirectory,
+                  credential: { _ in throw Self.unavailableBackend }, fetch: { try await BillingHTTP.fetch($0) })
+        backendAvailable = false
+        #else
         self.init(home: home, bindingsDirectory: PromptFuelPaths.bindingsDirectory,
                   credential: { try Self.cursorAccessToken(interactive: $0) }, fetch: { try await BillingHTTP.fetch($0) })
+        #endif
     }
 
     public static func offline(in directory: URL) -> Self {
@@ -72,7 +84,15 @@ public struct CursorBotDashboard: Sendable {
 
     private var bindings: QuotaBindings { QuotaBindings(directory: bindingsDirectory) }
 
+    #if os(Linux)
+    public var isConnected: Bool { false }
+    public func disconnect() throws {}
+    #endif
+
+    private static let unavailableBackend = SourceFailure.profileUnavailable("A verified Cursor CLI credential source is unavailable for Grok Bot.")
+
     private func selectedOwner() throws -> Owner {
+        guard backendAvailable else { throw Self.unavailableBackend }
         struct Profile: Decodable { let authInfo: Owner }
         guard let settings = try? QuotaFile.decode(QuotaSettings.self, at: home.appendingPathComponent(".t3/userdata/settings.json")),
               let selected = settings.selected(.grok, home: home), selected.row.enabled != false,
@@ -208,6 +228,7 @@ public struct CursorBotDashboard: Sendable {
         message == permissionNeeded || message == permissionCancelled
     }
 
+    #if canImport(Security)
     private static func cursorAccessToken(interactive: Bool) throws -> String {
         let context = LAContext()
         context.interactionNotAllowed = !interactive
@@ -232,4 +253,5 @@ public struct CursorBotDashboard: Sendable {
         }
         return token
     }
+    #endif
 }
