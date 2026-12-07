@@ -742,23 +742,27 @@ extension HistoryCollector {
         try (a+"\n"+a+"\n").write(to:claude.appendingPathComponent("session.jsonl"),atomically:true,encoding:.utf8)
         let file = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/PromptFuelCore/History/Resources/history_projector.py")
         let script = try Data(contentsOf:file)
-        func run(_ source: HistorySource, raw: Bool = false) async throws -> HistoryPage {
+        func run(_ source: HistorySource, raw: Bool = false, host: HostID = .local) async throws -> HistoryPage {
             var args = ["-IB","-"]
             if raw {
                 // Exercise the Linux path against exactly the same fixture on systems that have the native CLI.
                 let driver = "import sys; ns={'__name__':'fixture'};exec(sys.stdin.buffer.read(),ns);s,e=map(int,sys.argv[3:5]);p=ns['Projection'](s,e);ns['scan_native'](ns['Path'].home(),'codex',p);print(ns['json'].dumps(ns['envelope'](p,'local','codex',0,'-')))"
                 args=["-IB","-c",driver]
             }
-            args += ["local",source.rawValue,String(start),String(start+day),"0","-"]
-            let r = try await ProcessRunner.run(URL(fileURLWithPath:"/usr/bin/python3"),arguments:args,input:script,environment:["HOME":root.path,"PATH":"/usr/bin:/bin"],timeout:50)
+            args += [host.rawValue,source.rawValue,String(start),String(start+day),"0","-"]
+            var environment = ["HOME":root.path,"PATH":"/usr/bin:/bin"]
+            if host != .local { environment["SSH_CONNECTION"] = "fixture" }
+            let r = try await ProcessRunner.run(URL(fileURLWithPath:"/usr/bin/python3"),arguments:args,input:script,environment:environment,timeout:50)
             #expect(r.status == 0)
             let output = String(decoding:r.output,as:UTF8.self)
             #expect(!output.contains(owner) && !output.contains("private@example.org") && !output.contains("secret-project"))
             let page = try JSONDecoder().decode(HistoryPage.self,from:r.output)
-            try page.validate(host:.local,source:source,range:start..<start+day,cursor:0,revision:nil)
+            try page.validate(host:host,source:source,range:start..<start+day,cursor:0,revision:nil)
             return page
         }
         let projected = try await run(.codex,raw:true), native = try await run(.codex), anthropic = try await run(.claude)
+        let peer = try await run(.codex, host: .peer1)
+        #expect(peer.rows == native.rows)
         #expect(native.rows.count == 1 && projected.rows.count == 1 && anthropic.rows.count == 1)
         #expect(native.rows.first?.id == projected.rows.first?.id && native.rows.first?.usage == projected.rows.first?.usage)
         #expect(native.rows.first?.tokenCount == 140 && anthropic.rows.first?.tokenCount == 180)

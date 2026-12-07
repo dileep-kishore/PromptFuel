@@ -64,12 +64,18 @@ The Antigravity Work circle estimates the share of your weekly USD budget remain
 
 To get your first local estimate on 5838, complete a turn with the Work profile in T3. Open T3’s **Usage → Tokens** and select **Refresh usage** to scan the recorded requests. A first scan with no conversation data leaves the cache file absent. Once T3 has recorded the Work requests, right-click the PromptFuel strip to refresh. The percentage needs a configured weekly budget and requests that PromptFuel can price. Before another Linux T3 upgrade, check the supported Codex builds. [Linux writer checks](linux-codex-writer.md)
 
-For an optional weekly Antigravity Work budget in USD, run `"$pf" budget 50`. Clear it with `"$pf" budget off`. To add history from another machine, use `"$pf" peer peer1 my-mac`, replacing `my-mac` with an existing noninteractive SSH alias. A second distinct alias can use `peer2`. Clear a slot with `"$pf" peer peer1 off`. Each peer needs an accepted SSH host key, key-based login and `/usr/bin/python3`. After changing the budget or peers, restart the helper through Noctalia.
+## Match history across machines
+
+Each copy of PromptFuel counts its own machine automatically. To include the same three machines, add the MacBook and Mac mini as peers on Tsuki. On the MacBook, add Tsuki and the Mac mini as peers. Set the same weekly USD budget on both to compare the Antigravity Work circles. Set the MacBook’s peers and budget in PromptFuel’s preferences, then relaunch the app. [Mac peer setup](setup.md#optional-ssh-history-peers) and [Mac weekly budget](setup.md#optional-weekly-work-budget-estimate)
+
+On Tsuki, run `"$pf" budget 50` with your chosen weekly amount. Clear it with `"$pf" budget off`. Set the first peer with `"$pf" peer peer1 my-mac`, replacing `my-mac` with an existing noninteractive SSH alias. Use `peer2` for the second alias. Clear a slot with `"$pf" peer peer1 off`. Each peer needs an accepted SSH host key, key-based login and `/usr/bin/python3`. After changing the budget or peers, restart the helper through Noctalia.
 
 ```bash
 noctalia msg plugins disable dileep-kishore/promptfuel
 noctalia msg plugins enable dileep-kishore/promptfuel
 ```
+
+To compare **History**, choose the same **7 days** or **30 days** on both, then select **All machines** on Tsuki and **All hosts** on the Mac. Each app scans its peers roughly hourly. If the totals differ, check each host’s last successful scan and coverage. An unreachable peer can leave older readings in the total, and a partial scan can omit requests.
 
 ## Diagnose, update or remove
 

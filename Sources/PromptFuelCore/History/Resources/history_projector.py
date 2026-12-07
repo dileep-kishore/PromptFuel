@@ -508,6 +508,28 @@ def wait_for_remote_exit(pid: int, deadline: float) -> None:
             raise OSError(seen[0].data, "Unable to observe CLI exit")
 
 
+def darwin_group_exited(pid: int) -> bool:
+    import ctypes
+
+    deadline = time.monotonic() + 0.1
+    try:
+        wait_for_remote_exit(pid, deadline)
+    except TimeoutError:
+        return False
+
+    # Keep the leader unreaped while launchd removes any other exiting group members.
+    members = (ctypes.c_int * 2)()
+    list_members = ctypes.CDLL("/usr/lib/libproc.dylib").proc_listpgrppids
+    list_members.argtypes = (ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.c_int)
+    while True:
+        if list_members(pid, members, ctypes.sizeof(members)) == 1 and members[0] == pid:
+            return True
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
+        time.sleep(min(0.01, remaining))
+
+
 @contextmanager
 def cli_process(command: list, env: dict):
     interrupted = False
@@ -546,14 +568,18 @@ def cli_process(command: list, env: dict):
                 if child.returncode is None:
                     try:
                         if remote:
-                            os.killpg(child.pid, signal.SIGKILL)
+                            try:
+                                os.killpg(child.pid, signal.SIGKILL)
+                            except PermissionError:
+                                if sys.platform != "darwin" or not darwin_group_exited(child.pid):
+                                    raise
                         else:
                             child.kill()
                     except ProcessLookupError:
                         pass
                     child.wait(timeout=1)
-                child.stdout.close()
             finally:
+                child.stdout.close()
                 signal.pthread_sigmask(signal.SIG_SETMASK, mask)
     finally:
         signal.signal(signal.SIGCHLD, child_signal)
