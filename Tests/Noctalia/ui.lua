@@ -145,7 +145,7 @@ end
 
 local ids = {"claudeWork","codexPersonal","codexWork","antigravityWork","antigravityPersonal","grok","openRouter"}
 local function sample()
-    local d = {version = 1,now = 1796558400,pins = {},overview = {},details = {},history = {},billing = {},
+    local d = {version = 1,pins = {},overview = {},details = {},history = {},billing = {},
         hosts = {"local"}, preferences = {order = ids, enabled = ids, windows = {claudeWork = "Weekly"}}}
     for i,id in ipairs(ids) do
         local row = {id = id, title = id, value = tostring(i*10) .. "%", remaining = i*10, stale = false}
@@ -153,7 +153,7 @@ local function sample()
         d.overview[#d.overview+1] = row
         if id ~= "openRouter" then
             local detail = {id = id,title = id,value = row.value,state = "observed",source = "Fixture",windows = {
-                {label = "Weekly",remaining = i*10,value = row.value,expired = false,generalWeekly = true,pace = "On track",delta = 2}},
+                {label = "Weekly",remaining = i*10,value = row.value,expired = false,pace = "On track",delta = 2}},
                 sections = {{title = "Reset credits",rows = {{title = "Inventory",value = "2 available"}}}},
                 link = {title = "Open usage",url = "https://claude.ai/settings/usage"}}
             if id == "claudeWork" or id == "grok" then detail.connected = false end

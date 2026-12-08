@@ -89,9 +89,7 @@ extension NoctaliaDisplay {
             sections.append(Section(title: "\(days) completed UTC days", rows: values))
         }
         return Provider(id: provider.rawValue, title: provider.label, url: provider.billingURL.absoluteString, configured: configured,
-                        partial: item?.hasPartialSpend == true, balanceUSD: item?.balanceUSD, keyBudgetUSD: item?.keyBudgetUSD,
-                        spend7USD: item?.spend(days: 7, at: now),
-                        spend30USD: item?.spend(days: 30, at: now), observedAt: latest?.observedAt?.timeIntervalSince1970,
-                        publishedAt: item?.publishedAt?.timeIntervalSince1970, sections: sections)
+                        partial: item?.hasPartialSpend == true, balanceUSD: item?.balanceUSD,
+                        spend7USD: item?.spend(days: 7, at: now), spend30USD: item?.spend(days: 30, at: now), sections: sections)
     }
 }

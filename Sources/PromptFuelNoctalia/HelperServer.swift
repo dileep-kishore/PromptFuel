@@ -1,10 +1,6 @@
 import CNoctaliaIPC
 import Foundation
-#if os(Linux)
 import Glibc
-#else
-import Darwin
-#endif
 
 @MainActor
 final class HelperServer {

@@ -7,7 +7,7 @@ root=$(cd "$(dirname "$0")/.." && pwd -P)
 cd "$root"
 out=$(realpath -m -- "${1:-dist/noctalia}")
 [[ ! -e $out && ! -L $out ]] || die "output already exists: $out. Choose a new directory."
-for tool in swiftc swift patchelf readelf pkg-config python3; do
+for tool in swiftc swift patchelf pkg-config python3; do
     command -v "$tool" >/dev/null || die "$tool is required in the build environment."
 done
 pkg-config --exists sqlite3 glib-2.0 libsecret-1 libcurl || die "build requires SQLite, GLib, libsecret and libcurl development files."
@@ -21,6 +21,7 @@ trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage"/{bin,lib,licenses}
 install -m 755 "$build/promptfuel-noctalia" "$stage/bin/promptfuel-noctalia-core"
 install -m 755 Packaging/Linux/promptfuel-noctalia "$stage/bin/"
+# SwiftPM names the resource bundle .resources or .bundle depending on the build backend.
 for extension in resources bundle; do
     resource="$build/PromptFuel_PromptFuelCore.$extension/history_projector.py"
     [[ ! -f $resource ]] || break

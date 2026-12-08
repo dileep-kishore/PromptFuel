@@ -7,7 +7,7 @@ die() { echo "build-noctalia-tsuki: $*" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 out=$(realpath -m -- "${1:-$root/dist/noctalia}")
 [[ ! -e $out && ! -L $out ]] || die "choose a new output directory."
-for dep in bwrap bsdtar rsync pacman curl; do command -v "$dep" >/dev/null || die "$dep is required."; done
+for dep in bwrap bsdtar pacman curl; do command -v "$dep" >/dev/null || die "$dep is required."; done
 scratch=$(mktemp -d /var/tmp/promptfuel-build.XXXXXXXX)
 trap 'rm -rf -- "$scratch"' EXIT
 mkdir -p "$scratch"/{compiler,compat,src,home,output}
