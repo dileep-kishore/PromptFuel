@@ -3,7 +3,7 @@ import SwiftUI
 
 struct GrokActivity: View {
     let report: HistoryReport?
-    static func coverage(_ report: HistoryReport?) -> String? {
+    private var coverage: String? {
         guard let report else { return nil }
         guard let covered = report.grokCoveredDays else { return "Coverage unknown" }
         let dates = "\(covered) of \(report.days) days covered"
@@ -22,7 +22,7 @@ struct GrokActivity: View {
                     Text("Bot share · " + Display.percent(share) + " of \(total.formatted()) recorded Grok requests")
                 }
             }
-            if let coverage = Self.coverage(report) { Text(coverage) }
+            if let coverage { Text(coverage) }
             if let observed = report?.grokFeedObservedAt {
                 Text("Last Cursor activity update · " + observed.formatted(date: .abbreviated, time: .shortened))
             }

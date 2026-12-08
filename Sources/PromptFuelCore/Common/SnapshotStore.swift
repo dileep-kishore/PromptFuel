@@ -43,9 +43,7 @@ public actor SnapshotStore {
             let document = try read(Document.self, at: file)
             if let document, document.version != 1 { throw SourceFailure.unavailable("Unsupported snapshot version.") }
             value = document?.snapshot ?? .empty
-            // A legacy provider keeps its marker across the first journal write until its reading changes.
-            let legacyMarker = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
-            generations = document?.billingGenerations ?? value.billing.mapValues { _ in legacyMarker }
+            generations = document?.billingGenerations ?? [:]
         } catch {
             guard policy != nil else { throw error }
             let archive = directory.appendingPathComponent("unreadable-" + UUID().uuidString + ".json")
@@ -66,33 +64,17 @@ public actor SnapshotStore {
             value.statuses = policy.statuses
             value.billingRevisions = policy.billingRevisions
         }
-        // Early snapshots labeled Codex tokens by profile directory without request-time account proof.
-        for index in value.history.indices {
-            var accounts = value.history[index].accounts
-            let legacy = ["Codex Work", "Codex Personal"].compactMap { accounts.removeValue(forKey: $0) }
-            guard !legacy.isEmpty else { continue }
-            var total = accounts["Codex Unattributed", default: 0]
-            for count in legacy {
-                let sum = total.addingReportingOverflow(count)
-                guard !sum.overflow, count >= 0, total >= 0 else {
-                    throw SourceFailure.unavailable("Cached history contains invalid token counts.")
-                }
-                total = sum.partialValue
-            }
-            accounts["Codex Unattributed"] = total
-            value.history[index].accounts = accounts
-        }
-        value = diskSnapshot(value, acceptLegacyHold: true)
+        value = diskSnapshot(value)
         lastBilling = value.billing
         lastGenerations = generations
         return value
     }
 
     // Inventory fetched with Claude's live sign-in stays in this process. A server hold survives restart.
-    private func diskSnapshot(_ snapshot: AppSnapshot, acceptLegacyHold: Bool = false) -> AppSnapshot {
+    private func diskSnapshot(_ snapshot: AppSnapshot) -> AppSnapshot {
         var value = snapshot
         let key = ClaudeResetCredits.sourceKey
-        value.statuses[key] = value.statuses[key]?.claudeServerHoldOnly(acceptLegacy: acceptLegacyHold)
+        value.statuses[key] = value.statuses[key]?.claudeServerHoldOnly()
         value.codexResetCredits = value.codexResetCredits?.filter { $0.key == .codexPersonal || $0.key == .codexWork }
         return value
     }

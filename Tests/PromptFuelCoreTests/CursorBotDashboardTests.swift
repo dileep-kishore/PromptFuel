@@ -65,7 +65,7 @@ import Testing
         let unified = profile.dashboard(sand: #"{"includedLimitZero":false,"isUnified":true,"usagePercent":100,"nextResetTimestampUtc":"\#(reset)"}"#)
         let exhausted = try await unified.read(now: now)
         let allowedOnce = profile.dashboard(expectConsent: true, sand: #"{"includedLimitZero":false,"usagePercent":100}"#)
-        #expect(try await allowedOnce.readWithPermission(now: now).remaining == 0)
+        #expect(try await allowedOnce.read(now: now, interactive: true).remaining == 0)
         #expect(!CursorBotDashboard.needsPermission("The Cursor dashboard returned HTTP 429."))
         #expect(exhausted.shared && exhausted.remaining == 0)
         let unused = profile.dashboard(sand: #"{"includedLimitZero":false,"usagePercent":0}"#)

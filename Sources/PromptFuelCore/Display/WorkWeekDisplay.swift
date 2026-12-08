@@ -22,11 +22,6 @@ package struct WorkWeekDisplay {
         self.hosts = reading?.coverage.map(\.host) ?? hosts
     }
 
-    package var value: String {
-        guard let tokens = reading?.tokens else { return "Awaiting records" }
-        return tokens.formatted(.number.notation(.compactName).precision(.significantDigits(1...4))) + " tokens"
-    }
-
     package var includesCached: Bool {
         reading?.coverage.contains { $0.contributedToTotal && isCached($0) } == true
     }
@@ -67,12 +62,6 @@ package struct WorkWeekDisplay {
         guard let reading else { return "No reading for this week" }
         guard reading.tokens != nil else { return "No verified requests yet" }
         return includesCached ? "Since Friday · partial, includes cached logs" : "Since Friday · partial logs"
-    }
-
-    package var spoken: String {
-        guard let tokens = reading?.tokens else { return value + ". " + subtitle }
-        return tokens.formatted() + " recorded tokens, since Friday midnight Pacific, partial work-profile logs" +
-            (includesCached ? ", includes cached records" : "")
     }
 
     package var nextFriday: String {

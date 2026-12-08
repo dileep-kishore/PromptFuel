@@ -64,12 +64,10 @@ public actor HistoryCollector {
                   (0..<253_402_300_800_000).contains(slice.day) &&
                   (slice.observed.map { (0...253_402_300_800).contains($0.timeIntervalSince1970) } ?? true)
               }) else { loadErrors[host] = invalid; return }
-        guard (1...HistoryLedger.currentVersion).contains(ledger.version) else {
+        guard ledger.version == HistoryLedger.currentVersion else {
             loadErrors[host] = "\(name) uses an unsupported history format. Open it with a compatible build."
             return
         }
-        let needsMigration = ledger.version != HistoryLedger.currentVersion
-        ledger.migrate()
         guard ledger.slices.values.allSatisfy({ slice in
                   slice.source != .antigravity && slice.day % HistoryLedger.day == 0 &&
                   slice.rows.allSatisfy { $0.isValid(source: slice.source, range: slice.day..<slice.day+HistoryLedger.day) } &&
@@ -93,7 +91,6 @@ public actor HistoryCollector {
         }
         loadErrors[host] = nil
         ledgers[host] = ledger
-        if needsMigration { try? persist(ledger, host: host) }
     }
 
     private func persist(_ ledger: HistoryLedger, host: HostID) throws {

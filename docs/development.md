@@ -3,7 +3,7 @@
 ## macOS toolchain and SDK
 
 - **Swift package:** `swift-tools-version: 6.0` (Swift 5 language mode), deploying to `.macOS(.v14)` ([`Package.swift`](../Package.swift)).
-- **Build SDK:** Requires the **macOS 26 SDK** because [`PromptFuelMain.swift`](../Sources/PromptFuelApp/PromptFuelMain.swift) and [`NativeUICheck.swift`](../Sources/PromptFuelApp/NativeUICheck.swift) compile an `#available(macOS 26.0, *)` branch using `NSGlassEffectView` (falling back to `NSVisualEffectView` on macOS 14–15 and `NSBox` under Reduce Transparency).
+- **Build SDK:** Requires the **macOS 26 SDK** because [`PromptFuelMain.swift`](../Sources/PromptFuelApp/PromptFuelMain.swift) compiles an `#available(macOS 26.0, *)` branch using `NSGlassEffectView` (falling back to `NSVisualEffectView` on macOS 14–15 and `NSBox` under Reduce Transparency).
 - **Python:** The bundled history projector ([`history_projector.py`](../Sources/PromptFuelCore/History/Resources/history_projector.py)) runs on macOS's `/usr/bin/python3 -IB` with standard library modules only.
 
 ## Repository layout
@@ -18,11 +18,11 @@ Keep machine-specific scripts and configuration backups in the ignored `.local/`
   - `Quota/` — Local profile readers, identity binding, T3 cache/trace verification, CodexBar snapshot fallback, and Claude/Codex/Cursor reset-credit and dashboard meters.
   - `Billing/` contains the provider collectors, the Mac Keychain and URLSession implementations, and the Linux Secret Service and libcurl implementations.
   - `Collection/` and `Display/` implement shared refresh orchestration and presentation.
-  - `History/` — Local and optional SSH history collection, ledger validation/migration, work-week retention, rate estimation, and bundled `history_projector.py`.
+  - `History/` — Local and optional SSH history collection, ledger validation, work-week retention, rate estimation, and bundled `history_projector.py`.
   - `Refresh/` — Per-source scheduler (`RefreshEngine`) and CodexBar-derived `AdaptiveRefreshPolicyCore`.
   - `Runner/` — Bounded subprocess runner (`ProcessRunner`).
   - `Common/` — Snapshot models, atomic `SnapshotStore`, pace math, and path constants (`PromptFuelPaths`).
-- `Sources/PromptFuelApp/` — `NSStatusItem` capsule strip, floating `MenuPanel`, SwiftUI popup views, preferences, synthetic UI self-checks, and bundled SVG/license resources.
+- `Sources/PromptFuelApp/` — `NSStatusItem` capsule strip, floating `MenuPanel`, SwiftUI popup views, preferences, the `--ui-testing` fixture, and bundled SVG/license resources.
 - `Sources/PromptFuelNoctalia/` implements the Linux service and its local CLI. `Plugins/Noctalia/promptfuel/` contains the Luau widget, service and panel. One service streams helper revisions for all views. The CLI retrieves display data through a private Unix socket.
 - `Tests/`
   - `ProjectorChecks/` — Python `unittest` suite for `history_projector.py`.
@@ -47,12 +47,6 @@ Build the app bundle first:
 Scripts/package.sh
 ```
 
-You can run the built-in isolated UI self-check against synthetic fixture data (without touching your live preferences or Application Support folder):
-
-```bash
-dist/PromptFuel.app/Contents/MacOS/PromptFuel --ui-check
-```
-
 To inspect saved readings without starting live background collection:
 
 ```bash
@@ -67,7 +61,7 @@ To regenerate the synthetic screenshots on an unlocked Mac, build the bundle and
 
 Noctalia 5.6 loads a Luau service, bar widget and panel from `plugin.toml`. PromptFuel follows the community AI Usagebar and Headroom structure. The service owns one Swift helper for every monitor. An earlier AI Usage plugin demonstrates the Quickshell/QML interface used by Noctalia 4. [AI Usagebar](https://github.com/noctalia-dev/community-plugins/tree/16d91b4c868ba687752946364198f4bceb164277/ai-usagebar) · [Headroom](https://github.com/noctalia-dev/community-plugins/tree/16d91b4c868ba687752946364198f4bceb164277/headroom) · [QML AI Usage](https://github.com/apilot/ai-usage/tree/2cf7e71970a838e594751766838e470c28452a1b)
 
-Run `Scripts/test-noctalia.sh core` and `Scripts/test-noctalia.sh parity` in a Swift-equipped Linux build environment. The second command compares the shared projection and rendered widget with the frozen macOS fixture. The `isolation` and `shell` modes take a staged package directory as their second argument. They exercise the credential store, IPC and the plugin in a private Wayland session. The `layout` mode exercises the Headroom edit and its inverse across shell restarts. `Packaging/Linux/check-install.sh PACKAGE_DIRECTORY` runs the standalone install, update recovery and uninstall fixture. [Building the Linux package](noctalia.md#install-and-enable)
+Run `Scripts/test-noctalia.sh core` and `Scripts/test-noctalia.sh projection` in a Swift-equipped Linux build environment. The second command renders a projected fixture through the plugin and exercises the billing editor. The `isolation` and `shell` modes take a staged package directory as their second argument. They exercise the credential store, IPC and the plugin in a private Wayland session. `Packaging/Linux/check-install.sh PACKAGE_DIRECTORY` runs the standalone install, update recovery and uninstall fixture. [Building the Linux package](noctalia.md#install-and-enable)
 
 ## Refresh scheduling
 

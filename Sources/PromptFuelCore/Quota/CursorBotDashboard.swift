@@ -143,15 +143,7 @@ public struct CursorBotDashboard: Sendable {
         return value
     }
 
-    public func read(now: Date) async throws -> CursorBotAllowance {
-        try await read(now: now, interactive: false)
-    }
-
-    public func readWithPermission(now: Date) async throws -> CursorBotAllowance {
-        try await read(now: now, interactive: true)
-    }
-
-    private func read(now: Date, interactive: Bool) async throws -> CursorBotAllowance {
+    public func read(now: Date, interactive: Bool = false) async throws -> CursorBotAllowance {
         try Task.checkCancellation()
         let owner = try selectedOwner()
         let token = try credential(interactive)

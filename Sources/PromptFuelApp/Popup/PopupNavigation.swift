@@ -15,7 +15,7 @@ final class PopupNavigation: ObservableObject {
 
     func reset() {
         tab = .overview; settings = false; account = nil; showBotFirst = false
-        credentialForm.key = ""; credentialForm.provider = nil; credentialForm.feedback = nil
+        credentialForm.clear()
     }
 
     func back() -> Bool {

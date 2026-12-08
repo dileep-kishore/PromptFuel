@@ -1,11 +1,7 @@
 import CNoctaliaIPC
 import Foundation
 import PromptFuelCore
-#if os(Linux)
 import Glibc
-#else
-import Darwin
-#endif
 
 @main
 struct HelperMain {

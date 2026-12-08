@@ -6,6 +6,10 @@ final class CredentialInput: ObservableObject {
     @Published var provider: BillingID?
     @Published var key = ""
     @Published var feedback: String?
+
+    func clear() {
+        key = ""; provider = nil; feedback = nil
+    }
 }
 
 struct BillingSummaryRow: View {
@@ -57,9 +61,7 @@ struct BillingPane: View {
                         InfoRow(title: "Key budget left", value: Display.money(budget),
                                 detail: Display.billingDetail(model.snapshot, provider: provider, metric: .keyBudget, amount: budget, now: model.now))
                     }
-                    Toggle("Pin wallet to menu bar", isOn: Binding(
-                        get: { preferences.selection.enabled.contains(PinID.openRouter.rawValue) },
-                        set: { preferences.set(.openRouter, enabled: $0) }))
+                    Toggle("Pin wallet to menu bar", isOn: preferences.pinBinding(.openRouter))
                         .toggleStyle(.checkbox).font(.caption)
                 }
                 let spend = item?.spend(days: navigation.days, at: model.now)
@@ -84,7 +86,7 @@ struct BillingPane: View {
             }
             if let feedback = input.feedback { Text(feedback).font(.caption).foregroundStyle(.secondary) }
         }
-        .onDisappear { input.key = ""; input.provider = nil; input.feedback = nil }
+        .onDisappear { input.clear() }
     }
 
     private func credentialEditor(_ provider: BillingID) -> some View {

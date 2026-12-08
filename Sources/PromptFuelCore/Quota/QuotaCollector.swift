@@ -70,9 +70,7 @@ public struct QuotaCollector: Sendable {
             let reader = CodexResetCreditSource(home: home, bindings: QuotaBindings(directory: bindingDirectory, allowEnrollment: false),
                                                 writer: writer)
             var current: [AccountID: ResetCreditReading] = [:]
-            let policy = AdaptiveRefreshPolicyCore().nextDelay(for: .init(now: now, lastMenuOpenAt: nil,
-                lowPowerModeEnabled: false, thermalPressure: .nominal))
-            let freshnessInterval = 2 * Double(policy.delay.components.seconds)
+            let freshnessInterval = 2 * AdaptiveRefreshPolicyCore.longIdleDelay
             for slot in [AccountID.codexPersonal, .codexWork] {
                 guard let key = slot.resetCreditSourceKey else { continue }
                 let previous = saved.codexResetCredits?[slot]
@@ -140,6 +138,7 @@ public struct QuotaCollector: Sendable {
             guard current.account == slot, current.identity == identity, current.state == .measured || emptyObservation else {
                 return .clear(current.note ?? "The selected profile could not verify this saved allowance.")
             }
+            // The CodexBar fallback still saves windows without T3's kind and weekly flags.
             let upgraded = zip(cached.windows, current.windows).map { saved, verified in
                 var window = saved
                 if window.kind == nil { window.kind = verified.kind }

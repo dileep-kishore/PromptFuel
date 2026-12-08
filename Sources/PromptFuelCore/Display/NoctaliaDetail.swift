@@ -19,7 +19,7 @@ extension NoctaliaDisplay {
             let pace = item.pace(at: now, stale: quota.stale)
             return Window(label: item.label, remaining: item.remaining, value: Display.percent(item.remaining), start: item.start?.timeIntervalSince1970,
                           reset: item.reset?.timeIntervalSince1970, expired: item.reset.map { $0 <= now } ?? false,
-                          pace: pace?.label, delta: pace?.delta, generalWeekly: item.isGeneralWeekly)
+                          pace: pace?.label, delta: pace?.delta)
         }
         var sections = [Section]()
         if account == .antigravityWork { sections += weekSections(work, now: now) }
@@ -51,16 +51,10 @@ extension NoctaliaDisplay {
         return Detail(id: account.rawValue, title: account == .grok ? "Cursor · Overall" : account.label,
                       value: quota.value, state: quota.reading?.state.rawValue ?? "unavailable",
                       source: quota.reading?.source ?? "Selected profile", status: quota.detail,
-                      observedAt: quota.reading?.observedAt?.timeIntervalSince1970, selected: quota.window?.label,
+                      selected: quota.window?.label,
                       windows: windows, sections: sections, link: Link(title: page.title, url: page.url.absoluteString),
                       connected: connected.contains(account) ? true : (canConnect.contains(account) ? false : nil),
-                      credits: credit.map(creditMetrics),
-                      workWeek: account == .antigravityWork ? Week(
-                        start: work.period.start.timeIntervalSince1970, end: work.period.end.timeIntervalSince1970,
-                        budgetUSD: work.budgetUSD, estimatedSpendUSD: work.reading?.estimatedSpendUSD, tokens: work.reading?.tokens,
-                        pricedRequests: work.reading?.pricedRequests, totalRequests: work.reading?.requestCount,
-                        disputedRequests: work.reading?.conflictedRequests,
-                        observedAt: work.lastContributingObservation?.timeIntervalSince1970) : nil)
+                      credits: credit.map(creditMetrics))
     }
 
     private static func creditMetrics(_ credit: ResetCreditDisplay) -> Credits {

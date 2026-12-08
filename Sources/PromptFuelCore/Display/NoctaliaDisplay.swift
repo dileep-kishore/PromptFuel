@@ -62,7 +62,6 @@ public struct NoctaliaDisplay: Encodable, Sendable {
         let expired: Bool
         var pace: String?
         var delta: Double?
-        let generalWeekly: Bool
     }
 
     struct Link: Encodable, Sendable {
@@ -79,18 +78,6 @@ public struct NoctaliaDisplay: Encodable, Sendable {
         let cached: Bool
     }
 
-    struct Week: Encodable, Sendable {
-        let start: Double
-        let end: Double
-        let budgetUSD: Double?
-        let estimatedSpendUSD: Double?
-        let tokens: Int?
-        let pricedRequests: Int?
-        let totalRequests: Int?
-        let disputedRequests: Int?
-        let observedAt: Double?
-    }
-
     struct Detail: Encodable, Sendable {
         let id: String
         let title: String
@@ -98,14 +85,12 @@ public struct NoctaliaDisplay: Encodable, Sendable {
         let state: String
         let source: String
         let status: String?
-        let observedAt: Double?
         let selected: String?
         let windows: [Window]
         let sections: [Section]
         let link: Link
         let connected: Bool?
         let credits: Credits?
-        let workWeek: Week?
     }
 
     struct Bucket: Encodable, Sendable {
@@ -141,16 +126,12 @@ public struct NoctaliaDisplay: Encodable, Sendable {
         let configured: Bool
         let partial: Bool
         let balanceUSD: Double?
-        let keyBudgetUSD: Double?
         let spend7USD: Double?
         let spend30USD: Double?
-        let observedAt: Double?
-        let publishedAt: Double?
         let sections: [Section]
     }
 
     let version = 1
-    let now: Double
     let pins: [Row]
     let overview: [Row]
     let details: [Detail]
@@ -162,7 +143,6 @@ public struct NoctaliaDisplay: Encodable, Sendable {
     public init(snapshot raw: AppSnapshot, now: Date, preferences: DisplayPreferences = .init(),
                 budgetUSD: Double? = nil, hosts: [HostID] = [.local], claudeCredits: ResetCreditReading? = nil,
                 connected: Set<AccountID> = [], canConnect: Set<AccountID> = []) {
-        self.now = now.timeIntervalSince1970
         let selectedHosts = HostID.allCases.filter { $0 == .local || hosts.contains($0) }
         self.hosts = selectedHosts.map(\.rawValue)
         let preferences = preferences.displaySelection()

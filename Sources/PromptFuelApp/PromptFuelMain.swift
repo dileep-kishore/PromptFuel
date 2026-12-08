@@ -78,19 +78,14 @@ final class MenuController: NSObject, NSApplicationDelegate {
     private var updateQueued = false
     private var terminating = false
     private var recentReadings: [PinID:Date] = [:]
-    private let uiCheck: Bool
-    private let probeDirectory: URL?
     private let suiteName: String
     private let defaults: UserDefaults
     private let uiTesting: Bool
     private let fixtureAccount: PinID?
     private let showFixtureOverview: Bool
     private let signposter = OSSignposter(subsystem: PromptFuelPaths.identifier, category: "menu")
-    private(set) var lastPaintMilliseconds = 0.0
 
-    init(arguments: [String], model injectedModel: AppModel? = nil) {
-        let probe = arguments.contains("--ui-check")
-        uiCheck = probe
+    init(arguments: [String]) {
         let testID = arguments.firstIndex(of: "--ui-testing").flatMap { index in
             arguments.indices.contains(index + 1) ? UUID(uuidString: arguments[index + 1]) : nil
         }
@@ -101,11 +96,7 @@ final class MenuController: NSObject, NSApplicationDelegate {
             }
         }
         showFixtureOverview = testID != nil && arguments.contains("--show-overview")
-        if let testID {
-            suiteName = "io.github.dileep-kishore.PromptFuel.ui-testing." + testID.uuidString
-        } else {
-            suiteName = probe ? "io.github.dileep-kishore.PromptFuel.ui-check." + UUID().uuidString : PromptFuelPaths.identifier
-        }
+        suiteName = testID.map { "io.github.dileep-kishore.PromptFuel.ui-testing." + $0.uuidString } ?? PromptFuelPaths.identifier
         if Bundle.main.bundleIdentifier == suiteName {
             defaults = .standard
         } else if let isolated = UserDefaults(suiteName: suiteName) {
@@ -114,12 +105,10 @@ final class MenuController: NSObject, NSApplicationDelegate {
             fputs("PromptFuel could not open its preferences domain.\n", stderr)
             exit(1)
         }
-        if probe || testID != nil { NativeUICheck.configureFixture(defaults) }
+        if testID != nil { UIFixture.configureFixture(defaults) }
         preferences = PinPreferences(defaults: defaults)
-        probeDirectory = probe ? FileManager.default.temporaryDirectory.appendingPathComponent(suiteName, isDirectory: true) : nil
-        model = injectedModel ?? AppModel(offline: probe || testID != nil || arguments.contains("--offline"),
-                         fixtureDirectory: probeDirectory, fixtureDefaults: defaults,
-                         uiFixture: testID != nil ? NativeUICheck.sample(at: Date()) : nil)
+        model = AppModel(offline: testID != nil || arguments.contains("--offline"), fixtureDefaults: defaults,
+                         uiFixture: testID != nil ? UIFixture.sample(at: Date()) : nil)
         super.init()
         if testID != nil, let index = arguments.firstIndex(of: "--appearance"), arguments.indices.contains(index + 1) {
             switch arguments[index + 1] {
@@ -163,18 +152,7 @@ final class MenuController: NSObject, NSApplicationDelegate {
                 if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { self?.capsule.stopAnimation() }
                 self?.panel.updateMaterial(reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
             }.store(in: &cancellables)
-        if let probeDirectory {
-            DispatchQueue.main.async { [self] in
-                Task { @MainActor in
-                    let ok = await NativeUICheck.run(self, defaults: defaults, directory: probeDirectory)
-                    model.stop()
-                    try? FileManager.default.removeItem(at: probeDirectory)
-                    defaults.removePersistentDomain(forName: suiteName)
-                    NSStatusBar.system.removeStatusItem(item)
-                    exit(ok ? 0 : 1)
-                }
-            }
-        } else if showFixtureOverview {
+        if showFixtureOverview {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 openMenu()
@@ -186,7 +164,7 @@ final class MenuController: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if uiCheck || uiTesting { return .terminateNow }
+        if uiTesting { return .terminateNow }
         if !terminating {
             terminating = true
             closeMenu()
@@ -257,7 +235,6 @@ final class MenuController: NSObject, NSApplicationDelegate {
 
     private func openMenu() {
         guard model.loadState != .loading, let button = item?.button, let anchorWindow = button.window else { return }
-        let begin = DispatchTime.now().uptimeNanoseconds
         let state = signposter.beginInterval("ClickToDraw")
         model.advanceDisplayClock()
         navigation.reset()
@@ -273,7 +250,6 @@ final class MenuController: NSObject, NSApplicationDelegate {
         panel.contentView?.layoutSubtreeIfNeeded()
         panel.displayIfNeeded()
         CATransaction.flush()
-        lastPaintMilliseconds = Double(DispatchTime.now().uptimeNanoseconds - begin) / 1_000_000
         signposter.endInterval("ClickToDraw", state)
         installEventMonitors()
         if model.loadState == .ready { model.menuOpened() }

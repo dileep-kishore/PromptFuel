@@ -74,7 +74,6 @@ select_pair() {
         scratch=$(mktemp -d "$base/pairs/.new.XXXXXXXX")
         ln -s "../../releases/$active/bin" "$scratch/bin"
         ln -s "../../releases/$active/plugin" "$scratch/plugin"
-        ln -s "../../releases/$active/noctalia-bar.py" "$scratch/noctalia-bar.py"
         ln -s "../../releases/$active/install-noctalia.sh" "$scratch/install-noctalia.sh"
         mv -T "$scratch" "$pair"
     fi

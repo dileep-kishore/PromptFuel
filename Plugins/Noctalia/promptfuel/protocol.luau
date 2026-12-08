@@ -60,24 +60,22 @@ local row = object({ id = overviewID, title = stringValue, value = stringValue, 
 local fact = object({ title = stringValue, value = stringValue }, { detail = stringValue })
 local section = object({ title = stringValue, rows = array(fact, 512) })
 local sections = array(section, 128)
-local window = object({ label = stringValue, remaining = finite, value = stringValue, expired = bool, generalWeekly = bool }, {
+local window = object({ label = stringValue, remaining = finite, value = stringValue, expired = bool }, {
     start = finite, reset = finite, pace = stringValue, delta = finite,
 })
 local credits = object({ state = stringValue, partial = bool, cached = bool },
     { count = finite, observedAt = finite, nextExpiry = finite })
-local week = object({ start = finite, ["end"] = finite }, { budgetUSD = finite, estimatedSpendUSD = finite,
-    tokens = finite, pricedRequests = finite, totalRequests = finite, disputedRequests = finite, observedAt = finite })
 local coverage = object({ host = host, missing = array(finite, 30) }, { observedAt = finite })
 local detail = object({ id = slot, title = stringValue, value = stringValue, state = stringValue, source = stringValue,
     windows = array(window, 64), sections = sections, link = object({title = stringValue, url = stringValue}) },
-    { status = stringValue, observedAt = finite, selected = stringValue, connected = bool, credits = credits, workWeek = week })
+    { status = stringValue, selected = stringValue, connected = bool, credits = credits })
 local bucket = object({ date = finite, partial = bool }, { tokens = finite })
 local report = object({ days = function(v) return v == 7 or v == 30 end,
     host = function(v) return v == "all" or host(v) end, start = finite, ["end"] = finite,
     totalRequests = finite, pricedRequests = finite, buckets = array(bucket, 30), coverage = array(coverage, 3), sections = sections },
     { tokens = finite, estimatedUSD = finite })
 local billing = object({ id = provider, title = stringValue, url = stringValue, configured = bool, partial = bool, sections = sections },
-    { balanceUSD = finite, keyBudgetUSD = finite, spend7USD = finite, spend30USD = finite, observedAt = finite, publishedAt = finite })
+    { balanceUSD = finite, spend7USD = finite, spend30USD = finite })
 local function savedWindows(values)
     if type(values) ~= "table" then return false end
     for key, value in pairs(values) do
@@ -85,7 +83,7 @@ local function savedWindows(values)
     end
     return true
 end
-local projection = object({ version = version, now = finite, pins = array(row, 7), overview = array(row, 8),
+local projection = object({ version = version, pins = array(row, 7), overview = array(row, 8),
     details = array(detail, 6), history = array(report, 8), billing = array(billing, 3), hosts = array(host, 3),
     preferences = object({ order = array(slot, 7), enabled = array(slot, 7), windows = savedWindows }) })
 local notice = object({ version = version, generation = uuid, revision = rev,

@@ -5,26 +5,6 @@ extension PinID {
     var account: AccountID? {
         AccountID(rawValue: rawValue)
     }
-
-    var providerLabel: String {
-        switch self {
-        case .claudeWork: return "Claude"
-        case .codexPersonal, .codexWork: return "Codex"
-        case .antigravityWork, .antigravityPersonal: return "Antigravity"
-        case .grok: return "Grok Build / Bot"
-        case .openRouter: return "OpenRouter"
-        }
-    }
-
-    var contextLabel: String {
-        switch self {
-        case .claudeWork, .codexWork: return "Work"
-        case .codexPersonal, .antigravityPersonal: return "Personal"
-        case .grok: return "T3 instance · user unverified"
-        case .antigravityWork: return "Work profile · user unverified"
-        case .openRouter: return "Account wallet"
-        }
-    }
 }
 
 @MainActor
