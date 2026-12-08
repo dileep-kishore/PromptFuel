@@ -102,7 +102,7 @@ public final class RefreshEngine {
         source.failures = 0
         sources[key] = source
         running[key]?.cancel()
-        let hold = statuses[key]?.claudeServerHoldOnly(acceptLegacy: true)
+        let hold = statuses[key]?.claudeServerHoldOnly()
         let retained = (hold?.retryAt ?? .distantPast) > clock() ? hold : nil
         if statuses[key] != retained {
             statuses[key] = retained

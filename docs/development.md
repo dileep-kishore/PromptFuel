@@ -18,7 +18,7 @@ Keep machine-specific scripts and configuration backups in the ignored `.local/`
   - `Quota/` — Local profile readers, identity binding, T3 cache/trace verification, CodexBar snapshot fallback, and Claude/Codex/Cursor reset-credit and dashboard meters.
   - `Billing/` contains the provider collectors, the Mac Keychain and URLSession implementations, and the Linux Secret Service and libcurl implementations.
   - `Collection/` and `Display/` implement shared refresh orchestration and presentation.
-  - `History/` — Local and optional SSH history collection, ledger validation/migration, work-week retention, rate estimation, and bundled `history_projector.py`.
+  - `History/` — Local and optional SSH history collection, ledger validation, work-week retention, rate estimation, and bundled `history_projector.py`.
   - `Refresh/` — Per-source scheduler (`RefreshEngine`) and CodexBar-derived `AdaptiveRefreshPolicyCore`.
   - `Runner/` — Bounded subprocess runner (`ProcessRunner`).
   - `Common/` — Snapshot models, atomic `SnapshotStore`, pace math, and path constants (`PromptFuelPaths`).

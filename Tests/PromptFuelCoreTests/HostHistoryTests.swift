@@ -147,17 +147,6 @@ extension HistoryCollector {
         let later = Array(stride(from: first + 2 * day, to: end, by: Int(day)))
         try primary.commit([window((first + 2 * day)..<end, rows: [event(id,10)], complete: later)], observed: now.addingTimeInterval(12))
         #expect(report([.local: primary, .peer1: copy]).totalRequests == 1)
-        var legacy = HistoryLedger()
-        legacy.version = 2
-        legacy.slices["codex/\(first)"] = HistorySlice(source: .codex, day: first, observed: now, complete: false,
-                                                      rows: [], conflicts: [id], notes: ["excluded"])
-        legacy.slices["codex/\(start)"] = HistorySlice(source: .codex, day: start, observed: now.addingTimeInterval(-1),
-                                                      complete: false, rows: [event(id,10)], conflicts: [], notes: [])
-        legacy.migrate()
-        #expect(legacy.slices["codex/\(first)"]?.observed == nil)
-        #expect(legacy.slices["codex/\(start)"]?.rows.isEmpty == true)
-        legacy.trim(at: end + day)
-        #expect(report([.local: legacy, .peer1: copy]).totalRequests == 0)
     }
 
     @Test func boundsCoverageAndAtomicPageCompletion() throws {
@@ -231,21 +220,18 @@ extension HistoryCollector {
         #expect(report([.local:archive]).accounts.values.reduce(0,+) == 320)
     }
 
-    @Test func offlineCacheMigrationKeepsUsageAndDropsUnverifiedOwners() async throws {
+    @Test func offlineCacheKeepsSavedUsage() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let file = directory.appendingPathComponent("local.plist")
-        let key = "codex/\(start)"
         var personal = event(id, 10)
         var work = event(id2, 20)
         personal.account = "personal"
         work.account = "work"
         var old = HistoryLedger()
         #expect(throws: HistoryError.self) { try old.commit([page([personal, work])], observed: now) }
-        old.version = 1
-        old.slices[key] = HistorySlice(source: .codex, day: start, observed: now, complete: true,
-                                       rows: [personal, work], conflicts: [], notes: [])
+        try old.commit([page([event(id, 10), event(id2, 20)])], observed: now)
         try PropertyListEncoder().encode(old).write(to: file)
         let collector = HistoryCollector(directory: directory, ratesFile: directory.appendingPathComponent("usage-model-rates.json"))
         #expect(await collector.workAntigravityWeek(now: now) == nil)
@@ -255,9 +241,6 @@ extension HistoryCollector {
         let result = try #require(reports.first { $0.days == 7 && $0.host == .local })
         #expect(result.accounts == ["Codex Unattributed": 30] && result.totalRequests == 2)
         #expect(result.coverage.first?.lastSuccess == now)
-        let migrated = try PropertyListDecoder().decode(HistoryLedger.self, from: Data(contentsOf: file))
-        let slice = try #require(migrated.slices[key])
-        #expect(migrated.version == HistoryLedger.currentVersion && slice.complete && slice.rows.allSatisfy { $0.account == "unattributed" })
     }
 
     @Test func unreadableHostLedgerSurvivesRefreshAndLoadsAfterRepair() async throws {
@@ -377,12 +360,6 @@ extension HistoryCollector {
         try mac.commit([olderFeed],observed:now.addingTimeInterval(6))
         #expect(report([.local: mac], host: .local).grokFeedObservedAt == HistoryLedger.date(start + day + 100))
         #expect(report([.local: mac], host: .local).grokModelRequests == 1)
-        var oldMixed = mac
-        oldMixed.version = 2; oldMixed.cursorScope = nil
-        oldMixed.slices["grok/\(yesterday)"] = HistorySlice(source: .grok, day: yesterday, observed: now.addingTimeInterval(-1),
-                                                            complete: true, rows: [], conflicts: [], notes: [], accountScope: id2, providerTime: start)
-        oldMixed.migrate()
-        #expect(oldMixed.cursorScope?.id == id && oldMixed.slices.count == 1)
     }
 
     @Test func grokCountsCarryTheirOwnCoverageAcrossOfflineReads() throws {

@@ -17,35 +17,6 @@ import Testing
 }
 
 extension SnapshotStoreTests {
-    @Test func ambiguousLegacyClaudeHoldSurvivesUpgrade() async throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let deadline = Date(timeIntervalSince1970: 1_900_000_000)
-        let key = ClaudeResetCredits.sourceKey
-        let legacyEntry = ["retryAt": deadline.timeIntervalSinceReferenceDate]
-        let policy: [String: Any] = ["version": 1, "statuses": [key: legacyEntry]]
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try JSONSerialization.data(withJSONObject: policy).write(to: directory.appendingPathComponent("refresh-state-v1.json"))
-        let store = SnapshotStore(directory: directory)
-        let saved = try await store.load()
-        #expect(saved.statuses[key] == SourceStatus(retryAt: deadline, serverRetryAt: deadline))
-        try await store.save(saved, sequence: 1)
-        let reloaded = try await SnapshotStore(directory: directory).load()
-        #expect(reloaded.statuses[key] == saved.statuses[key])
-    }
-
-    @Test func legacyHistoryLabelsCannotReappearOnOfflineLaunch() async throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        var snapshot = AppSnapshot()
-        snapshot.history = [HistoryReport(days: 7, start: .distantPast, end: .now,
-            accounts: ["Codex Personal": 4, "Codex Work": 5, "Codex Unattributed": 2, "Claude": 7])]
-        let store = SnapshotStore(directory: directory)
-        try await store.save(snapshot, sequence: 1)
-        let loaded = try await SnapshotStore(directory: directory).load()
-        #expect(loaded.history.first?.accounts == ["Codex Unattributed": 11, "Claude": 7])
-    }
-
     @Test func firstRateLimitSurvivesDamagedWalletDataAndRelaunch() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -58,7 +29,6 @@ extension SnapshotStoreTests {
         try await store.save(snapshot, sequence: 1)
         let file = directory.appendingPathComponent("snapshot-v1.json")
         let journal = directory.appendingPathComponent("refresh-state-v1.json")
-        let priorPolicy = try Data(contentsOf: journal)
         let beforeDenial = try Data(contentsOf: file)
         snapshot.billing[.openRouter] = BillingReading(provider: .openRouter, retryAt: hold)
         snapshot.statuses[BillingID.openRouter.rawValue] = SourceStatus(retryAt: hold)
@@ -69,23 +39,6 @@ extension SnapshotStoreTests {
         #expect(interrupted.billing[.openRouter]?.balanceUSD == nil)
         #expect(interrupted.statuses[BillingID.openRouter.rawValue]?.retryAt == hold)
         #expect(interrupted.billing[.anthropic]?.spend30USD == 3.75)
-        try priorPolicy.write(to: journal)
-        for path in [file, journal] {
-            var legacy = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: path)) as? [String: Any])
-            legacy.removeValue(forKey: "billingGenerations")
-            try JSONSerialization.data(withJSONObject: legacy).write(to: path)
-        }
-        let legacyStore = SnapshotStore(directory: directory)
-        var legacy = try await legacyStore.load()
-        #expect(legacy.billing[.openRouter]?.balanceUSD == 15)
-        let legacyData = try Data(contentsOf: file)
-        legacy.billing.removeValue(forKey: .openRouter)
-        legacy.statuses[BillingID.openRouter.rawValue] = SourceStatus(retryAt: hold)
-        try await legacyStore.save(legacy, sequence: 1)
-        try legacyData.write(to: file, options: .atomic)
-        let upgraded = try await SnapshotStore(directory: directory).load()
-        #expect(upgraded.billing[.openRouter] == nil)
-        #expect(upgraded.billing[.anthropic]?.spend30USD == 3.75)
         try Data([0xff,0x30]).write(to: file)
         var restored = try await SnapshotStore(directory: directory).load()
         restored.bindBilling(.openRouter, to: "first")

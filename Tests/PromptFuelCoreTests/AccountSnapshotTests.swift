@@ -211,16 +211,6 @@ import Testing
         #expect(reading.windows.map(\.isGeneralWeekly) == [true, false, false, false])
         let legacy = QuotaWindow(label: "Model A", remaining: 30, start: now, reset: now.addingTimeInterval(7 * 86400), kind: "weekly")
         #expect(!legacy.isGeneralWeekly)
-        var old = reading
-        for index in old.windows.indices {
-            old.windows[index].generalWeekly = nil
-            old.windows[index].kind = nil
-        }
-        var snapshot = AppSnapshot()
-        snapshot.accounts[.codexPersonal] = old
-        let upgraded = await files.collector().restoringQuotaAccounts(in: snapshot, now: now)
-        #expect(upgraded.accounts[.codexPersonal]?.windows == reading.windows)
-        #expect(upgraded.statuses[AccountID.codexPersonal.rawValue]?.message == nil)
     }
     private func week(_ used: Double) -> [String:Any] {
         ["id":"primary","kind":"weekly","label":"Weekly","usedPercent":used,

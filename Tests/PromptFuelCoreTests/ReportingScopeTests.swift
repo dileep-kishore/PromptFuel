@@ -289,18 +289,6 @@ import Testing
         #expect(previous.mergingLastGood(skipped, at: now).observation(for: .spend, at: now).note == nil)
     }
 
-    @Test func olderSnapshotNeedsAnExactCompletedPeriodBeforeShowingSpend() throws {
-        var legacy = BillingReading(provider: .openAI, spend7USD: 1.05, spend30USD: 3.75, observedAt: now)
-        #expect(legacy.spend(days: 7, at: now) == nil)
-        legacy.details = [Fact("Completed UTC dates", "2026-01-02 through 2026-01-31")]
-        let restored = try JSONDecoder().decode(BillingReading.self, from: JSONEncoder().encode(legacy))
-        #expect(restored.spend(days: 30, at: now) == 3.75)
-        #expect(restored.observation(for: .spend, at: now).observedAt == now)
-        let tomorrow = now.addingTimeInterval(86400)
-        #expect(restored.spend(days: 7, at: tomorrow) == nil)
-        #expect(restored.observation(for: .spend, at: tomorrow).observedAt == nil)
-    }
-
     @Test func lateRateLimitPreservesBalanceAndStopsRequests() async throws {
         let (reader, server) = setup([
             .init(path: "/api/v1/credits", json: #"{"data":{"total_credits":99,"total_usage":1.01}}"#),

@@ -195,10 +195,8 @@ public struct SourceStatus: Codable, Equatable, Sendable {
         message != nil || lastSuccess.map { $0 > now } == true || staleAfter.map { now >= $0 } == true
     }
 
-    func claudeServerHoldOnly(acceptLegacy: Bool = false) -> SourceStatus? {
-        // The first credit journal stored only retryAt, so its origin cannot be recovered on upgrade.
-        let legacy = acceptLegacy && self == SourceStatus(retryAt: retryAt)
-        return (serverRetryAt ?? (legacy ? retryAt : nil)).map { SourceStatus(retryAt: $0, serverRetryAt: $0) }
+    func claudeServerHoldOnly() -> SourceStatus? {
+        serverRetryAt.map { SourceStatus(retryAt: $0, serverRetryAt: $0) }
     }
 }
 

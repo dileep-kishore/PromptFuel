@@ -165,6 +165,7 @@ struct HistorySlice: Codable {
     var observed: Date?
     var complete: Bool
     var rows: [UsageEvent]
+    // Always empty. Earlier v3 builds require the key, so rollback can still read the ledger.
     var conflicts: Set<String>
     var notes: [String]
     var accountScope: String?
@@ -213,45 +214,6 @@ struct HistoryLedger: Codable {
     }
 
     static func date(_ value: Int64) -> Date { Date(timeIntervalSince1970: Double(value)/1000) }
-
-    mutating func migrate() {
-        guard version < Self.currentVersion else { return }
-        // Version 1 guessed who paid for a request from the current T3 instance that held its thread.
-        for key in Array(slices.keys) {
-            guard var slice = slices[key] else { continue }
-            if version == 1 && slice.source == .codex {
-                for index in slice.rows.indices where ["personal", "work"].contains(slice.rows[index].account) {
-                    slice.rows[index].account = "unattributed"
-                }
-            }
-            if !slice.conflicts.isEmpty, let observed = slice.observed {
-                // Legacy slices put undated conflicts on the first day of an unknown 1–30 day scan.
-                let end = min(max(Self.end(observed), slice.day + Self.day), slice.day + 30 * Self.day)
-                let days = Set(stride(from: slice.day, to: end, by: Int(Self.day)))
-                updateConflicts(slice.conflicts, possibleDays: days, complete: [], source: slice.source, observed: observed)
-                slice.conflicts = []
-                if !slice.complete { slice.observed = nil }
-            }
-            slices[key] = slice
-        }
-        scrubRows(Set(unresolved?.keys.map { $0 } ?? []))
-        let grok = slices.values.filter { $0.source == .grok && $0.accountScope != nil }
-        if let latest = grok.compactMap(\.observed).max() {
-            let scopes = Set(grok.filter { $0.observed == latest }.compactMap(\.accountScope))
-            if scopes.count == 1, let current = scopes.first { cursorScope = CursorScope(id: current, observed: latest) }
-        }
-        slices = slices.filter { $0.value.source != .grok || ($0.value.accountScope != nil && $0.value.accountScope == cursorScope?.id) }
-        for (source, history) in Dictionary(grouping: slices.values, by: \.source) {
-            let recent = history.compactMap(\.observed).max()
-            if let recent {
-                if scans == nil { scans = [:] }
-                let notes = Set(history.filter { $0.observed == recent }.flatMap(\.notes))
-                scans?[source.rawValue] = HistoryScan(observed: recent, notes: notes.sorted())
-            }
-        }
-        backfills = nil
-        version = Self.currentVersion
-    }
 
     private mutating func scrubRows(_ ids: Set<String>) {
         guard !ids.isEmpty else { return }

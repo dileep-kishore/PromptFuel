@@ -31,7 +31,7 @@ extension BillingReading {
     public func observation(for metric: BillingMetric, at now: Date? = nil) -> BillingObservation {
         if metric == .spend, let now {
             let period = BillingPeriod(now: now)
-            if provenPeriodEnd != period.end || provider == .anthropic && (publishedAt ?? .distantPast) <= period.start {
+            if spendPeriodEnd != period.end || provider == .anthropic && (publishedAt ?? .distantPast) <= period.start {
                 let prior = observations?[metric]
                 return BillingObservation(state: .unavailable, observedAt: nil, note: prior?.state == .unavailable ? prior?.note : nil)
             }
@@ -97,7 +97,7 @@ extension BillingReading {
                 guard let budget = previous.keyBudgetUSD else { continue }
                 result.keyBudgetUSD = budget
             case .spend:
-                guard let end = spendPeriodEnd, end == previous.provenPeriodEnd, end == Self.utcMidnight(now),
+                guard let end = spendPeriodEnd, end == previous.spendPeriodEnd, end == Self.utcMidnight(now),
                       previous.spend7USD != nil && previous.spend30USD != nil else { continue }
                 result.spend7USD = previous.spend7USD
                 result.spend30USD = previous.spend30USD
@@ -110,12 +110,12 @@ extension BillingReading {
     }
 
     public var hasPartialSpend: Bool {
-        guard provider == .anthropic, let publishedAt, let end = provenPeriodEnd else { return false }
+        guard provider == .anthropic, let publishedAt, let end = spendPeriodEnd else { return false }
         return publishedAt < end
     }
 
     public func spend(days: Int, at now: Date) -> Double? {
-        guard days == 7 || days == 30, let end = provenPeriodEnd, end == Self.utcMidnight(now) else { return nil }
+        guard days == 7 || days == 30, let end = spendPeriodEnd, end == Self.utcMidnight(now) else { return nil }
         if provider == .anthropic {
             guard let publishedAt, publishedAt > end.addingTimeInterval(-Double(days) * 86400) else { return nil }
         }
@@ -126,16 +126,6 @@ extension BillingReading {
         guard spend(days: days, at: now) != nil else { return [] }
         let dates = BillingPeriod(now: now).dateRange(days: days)
         return details.map { $0.label == dates.label ? dates : $0 }
-    }
-
-    private var provenPeriodEnd: Date? {
-        if let spendPeriodEnd { return spendPeriodEnd }
-        // Older snapshots stored their inclusive range as a display fact.
-        guard let range = details.first(where: { $0.label == "Completed UTC dates" })?.value else { return nil }
-        let bounds = range.components(separatedBy: " through ")
-        guard bounds.count == 2, let first = BillingPeriod.activityDay(bounds[0]),
-              let last = BillingPeriod.activityDay(bounds[1]), last.timeIntervalSince(first) == 29 * 86400 else { return nil }
-        return last.addingTimeInterval(86400)
     }
 
     private static func utcMidnight(_ now: Date) -> Date { BillingPeriod(now: now).end }
