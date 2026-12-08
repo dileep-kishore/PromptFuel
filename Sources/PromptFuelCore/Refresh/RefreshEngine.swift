@@ -211,10 +211,7 @@ public final class RefreshEngine {
     }
 
     private func adaptiveQuotaDelay(at now: Date, lowPower: Bool) -> TimeInterval {
-        let input = AdaptiveRefreshPolicyCore.Input(
-            now: now, lastMenuOpenAt: lastMenuOpenAt,
-            lowPowerModeEnabled: lowPower, thermalPressure: .nominal)
-        return Double(AdaptiveRefreshPolicyCore().nextDelay(for: input).delay.components.seconds)
+        AdaptiveRefreshPolicyCore.delay(now: now, lastMenuOpenAt: lastMenuOpenAt, lowPower: lowPower)
     }
 
     private func interval(for source: Source, quotaDelay: TimeInterval) -> TimeInterval {

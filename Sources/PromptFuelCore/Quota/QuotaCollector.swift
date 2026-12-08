@@ -70,9 +70,7 @@ public struct QuotaCollector: Sendable {
             let reader = CodexResetCreditSource(home: home, bindings: QuotaBindings(directory: bindingDirectory, allowEnrollment: false),
                                                 writer: writer)
             var current: [AccountID: ResetCreditReading] = [:]
-            let policy = AdaptiveRefreshPolicyCore().nextDelay(for: .init(now: now, lastMenuOpenAt: nil,
-                lowPowerModeEnabled: false, thermalPressure: .nominal))
-            let freshnessInterval = 2 * Double(policy.delay.components.seconds)
+            let freshnessInterval = 2 * AdaptiveRefreshPolicyCore.longIdleDelay
             for slot in [AccountID.codexPersonal, .codexWork] {
                 guard let key = slot.resetCreditSourceKey else { continue }
                 let previous = saved.codexResetCredits?[slot]
