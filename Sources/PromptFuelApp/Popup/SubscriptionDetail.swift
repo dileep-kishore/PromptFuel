@@ -45,20 +45,14 @@ struct SubscriptionDetail: View {
                     if let reset = window.reset {
                         InfoRow(title: expired ? "Window ended" : "Resets", value: reset.formatted(date: .abbreviated, time: .shortened))
                     }
-                    if weekly == index, let credits {
-                        ResetCreditDetails(display: credits, connecting: account == .claudeWork && model.connectingClaude,
-                                           connect: model.connectClaude)
-                    }
+                    if weekly == index, let credits { creditDetails(credits) }
                     if let pace = window.pace(at: model.now, stale: display.stale) {
                         InfoRow(title: "Pace", value: pace.label,
                                 detail: String(format: "%+.1f percentage points versus even use", pace.delta))
                     }
                 }
             }
-            if weekly == nil, let credits {
-                ResetCreditDetails(display: credits, connecting: account == .claudeWork && model.connectingClaude,
-                                   connect: model.connectClaude)
-            }
+            if weekly == nil, let credits { creditDetails(credits) }
             if account == .grok && !botSelected {
                 grokBotMeter
             }
@@ -81,6 +75,10 @@ struct SubscriptionDetail: View {
             Link(account.usagePage.title, destination: account.usagePage.url).font(.callout)
                 .accessibilityIdentifier("PromptFuel.usage." + account.rawValue)
         }
+    }
+
+    private func creditDetails(_ credits: ResetCreditDisplay) -> some View {
+        ResetCreditDetails(display: credits, connecting: account == .claudeWork && model.connectingClaude, connect: model.connectClaude)
     }
 
     private var grokBotMeter: some View {

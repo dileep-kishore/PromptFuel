@@ -66,35 +66,6 @@ struct SubscriptionOverviewRow: View {
     }
 }
 
-private struct DetailAllowanceMeter: View {
-    let title: String
-    let id: PinID
-    let value: String
-    let percent: Double?
-    let detail: String
-
-    var body: some View {
-        let color = Color(nsColor: id.color)
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                ProviderMark(id: id)
-                Text(title).fontWeight(.semibold)
-                Spacer(minLength: 4)
-                Text(value).fontWeight(.semibold).monospacedDigit()
-                    .foregroundStyle(percent == nil ? Color.secondary : color)
-            }
-            QuotaBar(remaining: percent, color: color)
-            Text(detail).font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.callout)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 2)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-}
-
 struct GrokBotMeter: View {
     let reading: CursorBotAllowance?
     let status: SourceStatus?
@@ -105,9 +76,26 @@ struct GrokBotMeter: View {
 
     var body: some View {
         let bot = GrokBotPresentation(reading: reading, status: status, now: now)
+        let color = Color(nsColor: PinID.grok.color)
         VStack(alignment: .leading, spacing: 2) {
-            DetailAllowanceMeter(title: "Grok Bot", id: .grok, value: bot.detailValue, percent: bot.remaining, detail: bot.detail)
-                .accessibilityIdentifier("PromptFuel.grokBotAllowance")
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    ProviderMark(id: .grok)
+                    Text("Grok Bot").fontWeight(.semibold)
+                    Spacer(minLength: 4)
+                    Text(bot.detailValue).fontWeight(.semibold).monospacedDigit()
+                        .foregroundStyle(bot.remaining == nil ? Color.secondary : color)
+                }
+                QuotaBar(remaining: bot.remaining, color: color)
+                Text(bot.detail).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.callout)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("PromptFuel.grokBotAllowance")
             if bot.remaining == nil || Display.isStale(status, now: now) {
                 HStack(spacing: 10) {
                     if let connect, CursorBotDashboard.needsPermission(status?.message) {
