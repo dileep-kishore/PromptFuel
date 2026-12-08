@@ -130,9 +130,6 @@ final class CapsuleView: NSView {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.75, execute: cleanup)
     }
 
-    var hasAnimation: Bool { indicators.contains { !($0.animationKeys() ?? []).isEmpty } }
-    var loadedGlyphCount: Int { PinID.allCases.filter { symbols[$0.brand] != nil }.count }
-
     func stopAnimation() {
         animationCleanup?.cancel()
         animationCleanup = nil

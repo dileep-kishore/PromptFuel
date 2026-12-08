@@ -42,8 +42,6 @@ open class CollectionController {
     public private(set) var claudeConnectionNotice: String? { willSet { stateWillChange() } }
     private let quota: QuotaCollector
     private let cursorBot: CursorBotDashboard
-    private let readClaudeCredits: (Bool) async throws -> ResetCreditReading
-    private let makeTestEngine: (([String:SourceStatus]) -> RefreshEngine)?
     private let offline: Bool
     private let defaults: UserDefaults
     private let billingAccess: (BillingID) -> CollectionBillingAccess
@@ -64,16 +62,10 @@ open class CollectionController {
 
     public init(offline: Bool = false, fixtureDirectory: URL? = nil, fixtureDefaults: UserDefaults? = nil,
          uiFixture: AppSnapshot? = nil, quota: QuotaCollector? = nil,
-         historyHosts: HistoryHosts? = nil, billingAccess: ((BillingID) -> CollectionBillingAccess)? = nil,
-         readClaudeCredits: @escaping (Bool) async throws -> ResetCreditReading = {
-             try await ClaudeResetCredits().read(now: Date(), interactive: $0)
-         },
-         makeTestEngine: (([String:SourceStatus]) -> RefreshEngine)? = nil) {
+         historyHosts: HistoryHosts? = nil, billingAccess: ((BillingID) -> CollectionBillingAccess)? = nil) {
         self.offline = offline
         cursorBot = fixtureDirectory.map(CursorBotDashboard.offline(in:)) ?? CursorBotDashboard()
         self.quota = quota ?? fixtureDirectory.map { QuotaCollector(home: $0, bindingDirectory: $0.appendingPathComponent("QuotaIdentities")) } ?? QuotaCollector()
-        self.makeTestEngine = makeTestEngine
-        self.readClaudeCredits = readClaudeCredits
         let defaults = fixtureDefaults ?? (Bundle.main.bundleIdentifier == PromptFuelPaths.identifier ? .standard : (UserDefaults(suiteName: PromptFuelPaths.identifier) ?? .standard))
         self.defaults = defaults
         self.billingAccess = billingAccess ?? { provider in
@@ -144,10 +136,10 @@ open class CollectionController {
     public func waitForInitialLoad() async { await loadTask?.value }
 
     private func startCollection() {
-        let scheduler = makeTestEngine?(snapshot.statuses) ?? RefreshEngine(statuses: snapshot.statuses)
+        let scheduler = RefreshEngine(statuses: snapshot.statuses)
         engine = scheduler
         registerQuotaSources(in: scheduler)
-        if makeTestEngine == nil { registerOtherSources(in: scheduler) }
+        registerOtherSources(in: scheduler)
         observeResults(from: scheduler)
         publishHistory()
         scheduler.start()
@@ -167,8 +159,8 @@ open class CollectionController {
                 return .codexResetCredits(account, try await quota.readCodexCredits(account, now: Date(), previous: previous))
             }
         }
-        scheduler.register(ClaudeResetCredits.sourceKey, kind: .quota) { [readClaudeCredits] in
-            .claudeResetCredits(try await readClaudeCredits(false))
+        scheduler.register(ClaudeResetCredits.sourceKey, kind: .quota) {
+            .claudeResetCredits(try await ClaudeResetCredits().read(now: Date(), interactive: false))
         }
         for account in AccountID.allCases {
             scheduler.register(account.rawValue, kind: .quota) { [weak self] in
@@ -409,10 +401,10 @@ open class CollectionController {
         #endif
         claudeConnectionNotice = nil
         connectingClaude = true
-        let started = engine.connectClaude(missingBoundGrant: missingBoundGrant) { [weak self, readClaudeCredits] in
+        let started = engine.connectClaude(missingBoundGrant: missingBoundGrant) { [weak self] in
             defer { self?.connectingClaude = false }
             do {
-                return .claudeResetCredits(try await readClaudeCredits(true))
+                return .claudeResetCredits(try await ClaudeResetCredits().read(now: Date(), interactive: true))
             } catch {
                 if !Task.isCancelled {
                     let reason = (error as? SourceFailure)?.errorDescription
@@ -515,10 +507,6 @@ open class CollectionController {
 
     public func flush() async {
         stop()
-        await flushSavedReadings()
-    }
-
-    public func flushSavedReadings() async {
         guard loaded, !offline else { return }
         writeSequence &+= 1
         do { try await store.save(snapshot, sequence: writeSequence) }

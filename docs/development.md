@@ -3,7 +3,7 @@
 ## macOS toolchain and SDK
 
 - **Swift package:** `swift-tools-version: 6.0` (Swift 5 language mode), deploying to `.macOS(.v14)` ([`Package.swift`](../Package.swift)).
-- **Build SDK:** Requires the **macOS 26 SDK** because [`PromptFuelMain.swift`](../Sources/PromptFuelApp/PromptFuelMain.swift) and [`NativeUICheck.swift`](../Sources/PromptFuelApp/NativeUICheck.swift) compile an `#available(macOS 26.0, *)` branch using `NSGlassEffectView` (falling back to `NSVisualEffectView` on macOS 14–15 and `NSBox` under Reduce Transparency).
+- **Build SDK:** Requires the **macOS 26 SDK** because [`PromptFuelMain.swift`](../Sources/PromptFuelApp/PromptFuelMain.swift) compiles an `#available(macOS 26.0, *)` branch using `NSGlassEffectView` (falling back to `NSVisualEffectView` on macOS 14–15 and `NSBox` under Reduce Transparency).
 - **Python:** The bundled history projector ([`history_projector.py`](../Sources/PromptFuelCore/History/Resources/history_projector.py)) runs on macOS's `/usr/bin/python3 -IB` with standard library modules only.
 
 ## Repository layout
@@ -22,7 +22,7 @@ Keep machine-specific scripts and configuration backups in the ignored `.local/`
   - `Refresh/` — Per-source scheduler (`RefreshEngine`) and CodexBar-derived `AdaptiveRefreshPolicyCore`.
   - `Runner/` — Bounded subprocess runner (`ProcessRunner`).
   - `Common/` — Snapshot models, atomic `SnapshotStore`, pace math, and path constants (`PromptFuelPaths`).
-- `Sources/PromptFuelApp/` — `NSStatusItem` capsule strip, floating `MenuPanel`, SwiftUI popup views, preferences, synthetic UI self-checks, and bundled SVG/license resources.
+- `Sources/PromptFuelApp/` — `NSStatusItem` capsule strip, floating `MenuPanel`, SwiftUI popup views, preferences, the `--ui-testing` fixture, and bundled SVG/license resources.
 - `Sources/PromptFuelNoctalia/` implements the Linux service and its local CLI. `Plugins/Noctalia/promptfuel/` contains the Luau widget, service and panel. One service streams helper revisions for all views. The CLI retrieves display data through a private Unix socket.
 - `Tests/`
   - `ProjectorChecks/` — Python `unittest` suite for `history_projector.py`.
@@ -45,12 +45,6 @@ Build the app bundle first:
 
 ```bash
 Scripts/package.sh
-```
-
-You can run the built-in isolated UI self-check against synthetic fixture data (without touching your live preferences or Application Support folder):
-
-```bash
-dist/PromptFuel.app/Contents/MacOS/PromptFuel --ui-check
 ```
 
 To inspect saved readings without starting live background collection:

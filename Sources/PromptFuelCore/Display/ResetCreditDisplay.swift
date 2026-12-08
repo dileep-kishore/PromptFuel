@@ -88,8 +88,4 @@ package struct ResetCreditDisplay {
         let parts = [expiry, age, guidance].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
-
-    package var spoken: String {
-        [Self.title, value, summary].compactMap { $0 }.joined(separator: ", ")
-    }
 }
