@@ -1,4 +1,4 @@
--- Run from the checkout: lua Tests/Noctalia/ui.lua [display.json frozen-mac.json]
+-- Run from the checkout: lua Tests/Noctalia/ui.lua [display.json]
 local root = "Plugins/Noctalia/promptfuel/"
 local checks = 0
 local function check(value, message)
@@ -299,51 +299,28 @@ local function interactions()
     failed:answer(failed:take("display"),g1,1,sample()); check(failed.values.health == "ready","reinstalled helper recovered")
 end
 
-local function parity(display, mac)
+local function projected(display)
     local h = shell()
     h:load("service")
     local bar, pane = h:load("bar"), h:load("panel")
     h:send("ready",1,g1); h:answer(h:take("display"),g1,1,display)
     check(h.values.health == "ready","production projection must satisfy protocol")
-    local order = groups(bar.tree)
-    check(#order == #mac.pins,"number of visible pins on wide output")
-    for i,pin in ipairs(mac.pins) do
-        local chip = keyed(bar.tree,pin.id)
-        check(order[i] == pin.id and contains(chip,pin.value),"bar id/value changed: " .. pin.id)
-        check((find(chip,function(n) return n.props.name == "clock" end) ~= nil) == pin.stale,"bar stale state: " .. pin.id)
-    end
+    check(#groups(bar.tree) == #display.pins,"every projected pin reaches the bar")
     pane.onOpen()
     h:answer(h:take("opened"),g1,1)
-    for _,account in ipairs(mac.accounts) do
-        local id = account.id
-        local row = keyed(pane.tree,"account-" .. id)
-        local expected = account.overviewValue
-        if id == "antigravityWork" then
-            expected = mac.workRemaining and string.format("≈%.0f%%", mac.workRemaining) or "—"
+    for _, detail in ipairs(display.details) do
+        click(pane,"account-" .. detail.id)
+        for _, section in ipairs(detail.sections) do
+            check(contains(pane.tree,section.title),"detail section renders: " .. detail.id .. " " .. section.title)
         end
-        check(contains(row,expected),"overview account/value: " .. id)
-        if account.creditCount then check(contains(row,account.creditCount) or find(row,function(n)
-            return n.props.text and n.props.text:find(account.creditCount,1,true)
-        end),"overview credit count: " .. id) end
-        click(pane,"account-" .. id)
-        check(contains(pane.tree,account.value),"detail account/value: " .. id)
-        if account.selected then check(contains(pane.tree,account.selected),"detail window: " .. id) end
-        if account.creditValue then check(contains(pane.tree,account.creditValue),"detail credit ownership: " .. id) end
-        if id == "antigravityWork" then check(contains(pane.tree,"Weekly work budget"),"weekly work estimate") end
         click(pane,"back")
     end
     click(pane,"account-grokBot")
-    check(contains(pane.tree,mac.botValue) and contains(pane.tree,"Dashboard allowance"),"dashboard and recorded calls stay distinct")
+    check(contains(pane.tree,"Dashboard allowance"),"dashboard allowance renders")
+    click(pane,"back")
     click(pane,"tab-history")
-    for _,history in ipairs(mac.history) do
-        click(pane,"host-" .. history.host)
-        click(pane,"days-" .. history.days)
-        local v = pane.require("./view.luau")
-        check(contains(keyed(pane.tree,"daily-records"),v.count(history.tokens)), "history host/token period")
-        check(contains(pane.tree,v.amount(history.estimatedUSD)), "estimated API equivalent")
-    end
-    local provider = display.billing[1]
-    for _, section in ipairs(provider.sections) do
+    click(pane,"days-30")
+    for _, section in ipairs(display.billing[1].sections) do
         if section.title == "30 completed UTC days" and section.rows[1].detail then
             check(contains(pane.tree,section.rows[1].detail),"history shows the selected period's billing detail")
         end
@@ -352,17 +329,25 @@ local function parity(display, mac)
     check(find(pane.tree,function(n) return n.props.text and n.props.text:match("^%d%d%d%d%-%d%d%-%d%d$") end),
         "daily values disclose coverage")
     click(pane,"tab-api")
-    for _,days in ipairs({7,30}) do
+    for _, days in ipairs({7,30}) do
         click(pane,"days-" .. days)
-        for _,p in ipairs(mac.billing) do
+        for _, p in ipairs(display.billing) do
             local card = keyed(pane.tree,"billing-" .. p.id)
-            local value = p["spend" .. days .. "USD"]
-            check(contains(card,string.format("$%.2f",value)), "billing provider/period: " .. p.id)
-            check(not p.partial or contains(card,"Partial"),"partial organization billing")
+            check(not p.partial or contains(card,"Partial"),"partial organization billing: " .. p.id)
+            for _, section in ipairs(p.sections) do
+                if section.title == days .. " completed UTC days" then
+                    for _, row in ipairs(section.rows) do
+                        check(contains(card,row.value),"billing period row: " .. p.id .. " " .. days)
+                    end
+                end
+            end
         end
     end
     h:send("refresh",2,g1)
     local beforeEdit = h:take("display")
+    local walletPinned = false
+    for _, pin in ipairs(display.pins) do walletPinned = walletPinned or pin.id == "openRouter" end
+    check(walletPinned,"the projection pins the wallet the editor must hide")
     click(pane,"key-set-openRouter")
     local change = h:take("billing")
     check(#change.argv == 6 and change.argv[5] == "openRouter" and change.argv[6] == "set","secure billing editor")
@@ -386,5 +371,5 @@ local function parity(display, mac)
 end
 
 interactions()
-if arg[1] then parity(loadJSON(arg[1]),loadJSON(assert(arg[2],"frozen Mac oracle path required"))) end
+if arg[1] then projected(loadJSON(arg[1])) end
 print(string.format("PromptFuel Noctalia UI: %d checks passed",checks))

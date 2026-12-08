@@ -71,10 +71,6 @@ function M.age(stamp, now)
     return math.floor(diff/86400) .. "d"
 end
 
-function M.amount(value)
-    return value ~= nil and string.format("$%.2f", value) or M.tr("unknown")
-end
-
 function M.count(value)
     if value == nil then return M.tr("unknown") end
     local int = string.format("%.0f", value)

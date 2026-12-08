@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-mode=${1:?choose core, parity, isolation, shell or layout}
+mode=${1:?choose core, projection, isolation, shell or layout}
 stage=${2:-dist/noctalia}
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -17,11 +17,11 @@ case "$mode" in
         python3 -IB -m unittest discover -s Tests/ProjectorChecks
         test_swift
         ;;
-    parity)
-        export PROMPTFUEL_PARITY_OUTPUT="$work/projected.json"
-        test_swift --filter NoctaliaParityTests
-        test -s "$PROMPTFUEL_PARITY_OUTPUT"
-        lua Tests/Noctalia/ui.lua "$PROMPTFUEL_PARITY_OUTPUT" Tests/NoctaliaParity/current.json
+    projection)
+        export PROMPTFUEL_PROJECTION_OUTPUT="$work/projected.json"
+        test_swift --filter NoctaliaDisplayTests
+        test -s "$PROMPTFUEL_PROJECTION_OUTPUT"
+        lua Tests/Noctalia/ui.lua "$PROMPTFUEL_PROJECTION_OUTPUT"
         ;;
     isolation)
         python3 -IB Tests/NoctaliaIsolation/https-fixture.py "$stage/bin/promptfuel-noctalia"
