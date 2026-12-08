@@ -433,7 +433,7 @@ open class CollectionController {
         cursorBotConnectionNotice = nil
         let started = engine.connectCursorBot { [weak self, cursorBot] in
             defer { self?.connectingCursorBot = false }
-            return .cursorBot(try await cursorBot.readWithPermission(now: Date()))
+            return .cursorBot(try await cursorBot.read(now: Date(), interactive: true))
         }
         if !started {
             connectingCursorBot = false

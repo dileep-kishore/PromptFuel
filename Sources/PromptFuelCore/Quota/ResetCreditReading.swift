@@ -68,7 +68,7 @@ public struct ResetCreditReading: Codable, Equatable, Sendable {
 public extension AccountID {
     var resetCreditSourceKey: String? {
         switch self {
-        case .claudeWork: return "claudeResetCredits"
+        case .claudeWork: return ClaudeResetCredits.sourceKey
         case .codexPersonal, .codexWork: return rawValue + "ResetCredits"
         default: return nil
         }
