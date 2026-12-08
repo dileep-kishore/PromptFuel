@@ -29,7 +29,7 @@ done
 install -Dm 644 "$resource" "$stage/bin/PromptFuel_PromptFuelCore.resources/history_projector.py"
 cp -R -- Plugins/Noctalia/promptfuel "$stage/plugin"
 install -m 644 "$prefix/share/swift/LICENSE.txt" "$stage/licenses/Swift.txt"
-install -m 755 Scripts/install-noctalia.sh Scripts/noctalia-bar.py "$stage/"
+install -m 755 Scripts/install-noctalia.sh "$stage/"
 
 # ldd resolves transitive dependencies as well. Keep system libraries on the distribution's update path.
 libs=$(LD_LIBRARY_PATH="$runtime${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" LC_ALL=C ldd "$build/promptfuel-noctalia")
@@ -45,6 +45,6 @@ done <<< "$libs"
 patchelf --set-rpath '$ORIGIN/../lib' "$stage/bin/promptfuel-noctalia-core"
 [[ -s $stage/bin/PromptFuel_PromptFuelCore.resources/history_projector.py ]] || die "projector resource missing."
 "$stage/bin/promptfuel-noctalia" preflight
-(cd "$stage"; find bin lib plugin licenses install-noctalia.sh noctalia-bar.py -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
+(cd "$stage"; find bin lib plugin licenses install-noctalia.sh -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
 mv -T -- "$stage" "$out"
 echo "PromptFuel package built in $out"

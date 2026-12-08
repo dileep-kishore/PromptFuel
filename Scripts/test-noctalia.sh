@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-mode=${1:?choose core, projection, isolation, shell or layout}
+mode=${1:?choose core, projection, isolation or shell}
 stage=${2:-dist/noctalia}
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -30,11 +30,7 @@ case "$mode" in
     shell)
         noctalia plugins lint Plugins/Noctalia/promptfuel
         lua Tests/Noctalia/ui.lua
-        Tests/NoctaliaChecks/session.sh shell "$stage"
-        ;;
-    layout)
-        python3 -IB -m unittest discover -s Tests/NoctaliaChecks -p 'test_layout.py'
-        Tests/NoctaliaChecks/session.sh layout
+        Tests/NoctaliaChecks/session.sh "$stage"
         ;;
     *) echo "Unknown check: $mode" >&2; exit 64 ;;
 esac

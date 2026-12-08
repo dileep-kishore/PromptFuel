@@ -7,7 +7,6 @@ import pwd
 import shutil
 import signal
 import subprocess
-import sys
 import threading
 import time
 import tomllib
@@ -25,7 +24,7 @@ PLUGIN = "dileep-kishore/promptfuel"
 BAR = PLUGIN + ":bar"
 PANEL = PLUGIN + ":panel"
 HELPER = Path.home() / ".local/bin/promptfuel-noctalia"
-LAYOUT = Path("/tmp/scripts/noctalia-bar.py")
+INSTALLER = Path("/tmp/scripts/install-noctalia.sh")
 
 
 def run(*argv: str | Path, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -70,9 +69,6 @@ def stop(process: subprocess.Popen[bytes]) -> None:
 def bar() -> list[str]:
     return tomllib.loads("value=" + msg("config-get", "bar.default.end"))["value"]
 
-
-def apply(*args: str) -> None:
-    run("python3", "-IB", LAYOUT, *args)
 
 
 def current_panel() -> str | None:
@@ -285,11 +281,10 @@ def upgrade_with_child(peers: Path) -> None:
 def main() -> None:
     if (
         Path.home() != Path("/home/tester")
-        or not LAYOUT.is_file()
+        or not INSTALLER.is_file()
         or Path("/run/user").exists()
     ):
         raise RuntimeError("Run from session.sh inside the private shell fixture.")
-    mode = sys.argv[1]
     Path("/tmp/runtime").chmod(0o700)
     config = Path(os.environ["XDG_CONFIG_HOME"]) / "noctalia"
     config.mkdir(parents=True)
@@ -318,40 +313,9 @@ def main() -> None:
         wait(lambda: Path("/tmp/runtime/pf-test").is_socket(), "virtual Wayland output")
         shell = start("noctalia")
         wait(lambda: bar() == ["usage", "clock"], "test bar")
-        if mode == "layout":
-            original = msg("config-get", "widget.usage")
-            apply("beside")
-            apply("beside")
-            assert bar() == ["usage", BAR, "clock"]
-            assert run("python3", "-IB", LAYOUT, "replace", check=False).returncode
-            assert bar() == ["usage", BAR, "clock"]
-            msg(
-                "config-set",
-                "bar.default.end",
-                json.dumps(["usage", BAR, "clock", "tray"]),
-            )
-            apply("replace", "--verified")
-            apply("replace", "--verified")
-            stop(shell)
-            shell = start("noctalia")
-            wait(lambda: bar() == [BAR, "clock", "tray"], "persistent replacement")
-            assert msg("config-get", "widget.usage") == original
-            apply("restore")
-            apply("restore")
-            stop(shell)
-            shell = start("noctalia")
-            wait(lambda: bar() == ["usage", "clock", "tray"], "persistent restoration")
-            assert msg("config-get", "widget.usage") == original
-            apply("beside")
-            apply("replace", "--verified")
-            assert bar() == [BAR, "clock", "tray"]
-            print(
-                "Native layout passed beside, gate, replace, two restarts, restore and repeated cutover."
-            )
-            return
         test_profile()
         peers = install_peer_fixture()
-        run("/tmp/scripts/install-noctalia.sh", "install", "/tmp/package")
+        run(INSTALLER, "install", "/tmp/package")
         wait(lambda: PLUGIN in msg("plugins", "list"), "plugin discovery")
         events = record_shell_commands()
         msg("plugins", "enable", PLUGIN)
@@ -379,8 +343,9 @@ def main() -> None:
         assert any(
             p["id"] == "claudeWork" and p["remaining"] == 78 for p in display()["pins"]
         )
-        apply("beside")
-        msg("config-set", "bar.default.start", json.dumps([BAR]))
+        for group, items in (("end", ["usage", BAR, "clock"]), ("start", [BAR])):
+            msg("config-set", f"bar.default.{group}", json.dumps(items))
+            assert tomllib.loads("order = " + msg("config-get", f"bar.default.{group}"))["order"] == items
         assert len(collector_pids()) == 1
         msg("panel-open", PANEL)
         wait(lambda: current_panel() == PANEL, "panel open")

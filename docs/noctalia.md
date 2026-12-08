@@ -28,24 +28,16 @@ Look for the projector check reporting **140 synthetic tokens** and an **enabled
 
 ## Place it beside Headroom
 
-Tsuki’s Headroom widget is named `usage` in the right-hand group of the default bar. The installed layout tool reads that group and saves a private receipt before adding PromptFuel. You can use it without the checkout.
+Tsuki’s Headroom widget is named `usage` in the right-hand group of the default bar. Read that group, then write it back with `dileep-kishore/promptfuel:bar` after `usage`. Keep the other entries from your own list.
 
 ```bash
-"$release/noctalia-bar.py" status
-"$release/noctalia-bar.py" beside
+noctalia msg config-get bar.default.end
+noctalia msg config-set bar.default.end '["usage", "dileep-kishore/promptfuel:bar", "clock"]'
 ```
 
 Click the new widget. Under **Overview**, open Claude Work and Codex Personal. Compare the remaining percentage for the **same account and window** with Headroom and the provider’s dated reading. Check at least one real allowance. Open **History**, select **7 days** or **30 days**, and try **Refresh**. If Headroom has a verified reading that PromptFuel cannot show, keep both widgets while you check the source status.
 
-Once both default pins have been checked and the panel opens from the bar, put PromptFuel in Headroom’s slot. Click PromptFuel again after the reload. Headroom stays enabled and keeps its widget settings.
-
-```bash
-"$release/noctalia-bar.py" replace --verified
-noctalia msg config-reload
-"$release/noctalia-bar.py" status
-```
-
-To return to the original Headroom widget, run `"$release/noctalia-bar.py" restore`. The tool edits only the two widget occurrences in the current layout. If it detects an ambiguous order, inspect **status** before retrying. For a different named Headroom instance, supply `--headroom NAME` on every layout command.
+Once both default pins have been checked and the panel opens from the bar, put PromptFuel in Headroom’s slot by writing the group again without `usage`. Headroom stays enabled and keeps its widget settings. To return to Headroom, read the current group and write it back with `usage` in place of `dileep-kishore/promptfuel:bar`, so widgets you added since stay in place.
 
 ## Use the bar
 
@@ -83,11 +75,10 @@ Run `"$pf" doctor` for package, library, projector, runtime directory and T3 wri
 
 To update, build or obtain a new package directory, then run its `install-noctalia.sh install` command as above. An enabled plugin restarts with the new helper. To return to the previous installed release, run `"$release/install-noctalia.sh" rollback`. If an update is interrupted, rerun the installer in the same graphical session.
 
-To uninstall, restore Headroom first. If you also want to revoke Claude access or remove billing keys, use those controls in the panel while PromptFuel is still enabled. Ordinary uninstall retains your settings, history and keyring entries.
+To uninstall, remove `dileep-kishore/promptfuel:bar` from the bar group first. If you also want to revoke Claude access or remove billing keys, use those controls in the panel while PromptFuel is still enabled. Ordinary uninstall retains your settings, history and keyring entries.
 
 ```bash
 release="${XDG_DATA_HOME:-$HOME/.local/share}/promptfuel-noctalia/current"
-"$release/noctalia-bar.py" restore
 noctalia msg plugins disable dileep-kishore/promptfuel
 "$release/install-noctalia.sh" uninstall
 ```
