@@ -41,18 +41,17 @@ enum PinID: String, CaseIterable, Identifiable {
 
     static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
     private static let percentWidth = ceil(("100%" as NSString).size(withAttributes: [.font: valueFont]).width)
-    private static let estimatedPercentWidth = ceil(("≈100%" as NSString).size(withAttributes: [.font: valueFont]).width)
     private static let moneyWidth = ceil(("$-999.99" as NSString).size(withAttributes: [.font: valueFont]).width)
 
     static let markSize: CGFloat = 21
     static let discSize: CGFloat = 15
     static let gap: CGFloat = 2
+    static let slotSpacing: CGFloat = 3
     static let discOffset = markSize + gap
     static let percentOffset = discOffset + discSize + gap
     var slotWidth: CGFloat {
         switch self {
         case .openRouter: return Self.discOffset + Self.moneyWidth
-        case .antigravityWork: return Self.percentOffset + Self.estimatedPercentWidth
         default: return Self.percentOffset + Self.percentWidth
         }
     }
@@ -140,7 +139,7 @@ struct StripLayout {
         var fitted: [Slot] = []
         var used: CGFloat = 0
         for reading in readings {
-            let x = fitted.isEmpty ? 0 : used + 7
+            let x = fitted.isEmpty ? 0 : used + PinID.slotSpacing
             let end = x + reading.id.slotWidth
             if end > budget && !fitted.isEmpty { break }
             fitted.append(Slot(reading: reading, x: x))

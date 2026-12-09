@@ -41,7 +41,7 @@ Once both default pins have been checked and the panel opens from the bar, put P
 
 ## Use the bar
 
-Click the strip for Overview, History and API. The sliders button opens **Bar accounts and preferences**. Choose pins there, then select an available window or **Automatic**. Pins are shared across monitors. If Overview shows a newly pinned account before the strip does, restart the plugin with the commands below. As on the Mac, the filled part of each usage circle shows the percentage remaining. A clock marks a cached reading. A cached percentage also has a dashed rim. A routine update keeps the panel open and its readings visible while their ownership is verified. Right-click the strip to request a refresh. Provider retry deadlines and refresh intervals still apply.
+Click the strip for Overview, History and API. The sliders button opens **Bar accounts and preferences**. Choose pins there, then select an available window or **Automatic**. Pins are shared across monitors. If Overview shows a newly pinned account before the strip does, restart the plugin with the commands below. As on the Mac, the filled part of each usage circle shows the percentage remaining. A cached reading has dimmed text, and its tooltip says Cached. A cached percentage also has a dashed rim. A routine update keeps the panel open and its readings visible while their ownership is verified. Right-click the strip to request a refresh. Provider retry deadlines and refresh intervals still apply.
 
 | Reading | What Tsuki needs |
 | --- | --- |
