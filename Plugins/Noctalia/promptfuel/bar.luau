@@ -48,7 +48,6 @@ local function render()
                 fontWeight = "normal", baseline = "inkCentered", color = "on_surface", opacity = opacity})
         end
         chip[#chip+1] = value
-        if pin.stale then chip[#chip+1] = ui.glyph({name = "clock", size = 10, color = "on_surface_variant"}) end
         items[#items+1] = group({key = pin.id, gap = 2, align = "center"}, chip)
         local parts = {pin.value}
         if pin.status then parts[#parts+1] = pin.status end

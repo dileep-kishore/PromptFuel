@@ -172,6 +172,7 @@ local function interactions()
     d.details[6].connected = nil
     d.pins[2].remaining, d.pins[3].remaining, d.pins[3].stale = 25, 25, true
     d.pins[4].remaining, d.pins[5].remaining, d.pins[6].remaining = 100, 0, nil
+    d.pins[6].value, d.pins[6].stale = "Reset", true
     local service, bar, twin, panel = h:load("service"), h:load("bar"), h:load("bar"), h:load("panel")
     check(#h.streams == 1 and #h.calls == 0, "only service can spawn helper")
     check(contains(bar.tree,"PF"), "no unverified startup readings")
@@ -186,6 +187,11 @@ local function interactions()
     check(disc(ids[4]).props.text == utf8.char(0xE000+100) and disc(ids[5]).props.text == utf8.char(0xE000),
         "full and empty discs remain distinct")
     check(not disc(ids[6]), "an unknown allowance has no disc")
+    local reset = keyed(twin.tree,ids[6])
+    local cachedTip = false
+    for _, t in ipairs(twin.tooltip) do cachedTip = cachedTip or (t.key == ids[6] and t.value:find("Cached",1,true) ~= nil) end
+    check(find(reset,function(n) return n.props.text == "Reset" end).props.color == "on_surface_variant" and cachedTip
+        and not find(reset,function(n) return n.kind == "glyph" end), "a cached reading without a disc stays marked")
     bar.onClick(); check(h.panels == 1,"real bar hook toggles target")
     panel.onOpen(); h:answer(h:take("opened"),g1,1)
     check(keyed(panel.tree,"account-grokBot"), "non-default profile reachable")
