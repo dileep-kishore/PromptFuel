@@ -1,21 +1,14 @@
 #if os(Linux)
-import CGLib
 import Foundation
 import Glibc
 
-/// Linux package evidence is scoped to the audited Codex writer and Arch package revision.
+/// Any installed T3 nightly may write the cache; each reading must still pass the per-reading checks.
 enum LinuxQuotaWriter {
-    static let archiveHashes = [
-        "0.1.14_nightly.20261202.5597-1": "0006a8349ffad4e03617c77563ca7f26e656a9af99b0d61ae4fc133a7f8cb0bb",
-        "0.1.15_nightly.20261206.5838-1": "c76d5c226864625b4e314cf7bc18b740c7ba184fd9a142e617f61be34966fb3e",
-    ]
     private static let binary = "/opt/t3code-nightly-bin/t3code"
     private static let archive = "/opt/t3code-nightly-bin/resources/app.asar"
     private static let entry = archive + "/apps/server/dist/bin.mjs"
     private static let preload = archive + "/apps/desktop/dist-electron/compileCache.cjs"
-    private static let binaryHash = "8f965fea2cb9d8a9892d77c7bb6753ee36e9638ded5ac6168c15fd202eefecf4"
-    private static let files = VerifiedFiles()
-    static let changed = "The installed T3 package changed. Waiting for a verified Codex writer."
+    static let changed = "The installed T3 package changed. Waiting for its Codex server to restart."
 
     private struct FileStamp: Equatable {
         let device: dev_t
@@ -41,52 +34,13 @@ enum LinuxQuotaWriter {
         }
     }
 
-    private final class VerifiedFiles: @unchecked Sendable {
-        private let lock = NSLock()
-        private var stamps: [FileStamp] = []
-        private var archiveHash: String?
-
-        func verify(_ executable: FileStamp, _ resources: FileStamp, expectedArchive: String) -> Bool {
-            lock.lock()
-            defer { lock.unlock() }
-            let candidate = [executable, resources]
-            if stamps != candidate {
-                archiveHash = Self.hash(binary, matches: executable) == binaryHash
-                    ? Self.hash(archive, matches: resources) : nil
-                stamps = candidate
-            }
-            return archiveHash == expectedArchive
-        }
-
-        private static func hash(_ path: String, matches expected: FileStamp) -> String? {
-            let descriptor = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
-            guard descriptor >= 0 else { return nil }
-            defer { _ = close(descriptor) }
-            var info = stat()
-            guard fstat(descriptor, &info) == 0, FileStamp(info) == expected,
-                  let sum = g_checksum_new(G_CHECKSUM_SHA256) else { return nil }
-            defer { g_checksum_free(sum) }
-            var buffer = [UInt8](repeating: 0, count: 256 * 1024)
-            while true {
-                let count = read(descriptor, &buffer, buffer.count)
-                if count < 0 && errno == EINTR { continue }
-                guard count >= 0 else { return nil }
-                if count == 0 { break }
-                g_checksum_update(sum, buffer, count)
-            }
-            guard fstat(descriptor, &info) == 0, FileStamp(info) == expected,
-                  let digest = g_checksum_get_string(sum) else { return nil }
-            return String(cString: digest)
-        }
-    }
-
     static func inspect() -> QuotaWriter {
         let database = URL(fileURLWithPath: "/var/lib/pacman/local", isDirectory: true)
         let packageName = "t3code-nightly-bin"
         let entries = (try? FileManager.default.contentsOfDirectory(atPath: database.path)) ?? []
         let candidates = entries.filter { $0.hasPrefix(packageName + "-") }
         guard candidates.count == 1, let name = candidates.first else {
-            return .linuxBlocked("No single installed T3 nightly package could be verified.")
+            return .linuxBlocked("No single installed T3 nightly package was found.")
         }
         let record = database.appendingPathComponent(name + "/desc")
         guard let metadata = FileStamp(record.path),
@@ -101,24 +55,11 @@ enum LinuxQuotaWriter {
         guard field("NAME") == packageName, let installedVersion = field("VERSION"),
               name == packageName + "-" + installedVersion, let epoch = field("INSTALLDATE").flatMap(Int.init),
               epoch > 0 else { return .linuxBlocked(changed) }
-        guard let expectedArchive = archiveHashes[installedVersion] else {
-            return .linuxBlocked(unverifiedBuildMessage(installedVersion))
-        }
         guard let executable = FileStamp(binary), let resources = FileStamp(archive),
-              files.verify(executable, resources, expectedArchive: expectedArchive),
               FileStamp(record.path) == metadata else { return .linuxBlocked(changed) }
         let installed = max(Date(timeIntervalSince1970: Double(epoch)), max(metadata.date, max(executable.date, resources.date)))
         let servers = runningServers(executable: executable)
         return classify(installed: installed, serverStarts: servers)
-    }
-
-    static func unverifiedBuildMessage(_ value: String) -> String {
-        // Package metadata is displayed in public plugin state.
-        guard value.utf8.count <= 64,
-              value.range(of: #"\A[0-9]{1,3}(?:\.[0-9]{1,3}){2}_nightly\.[0-9]{8}\.[0-9]{1,9}-[0-9]{1,4}\z"#, options: .regularExpression) != nil,
-              let separator = value.lastIndex(of: "-") else { return "The installed T3 build could not be identified." }
-        let build = value[..<separator].replacingOccurrences(of: "_nightly.", with: "-nightly.")
-        return "T3 build \(build) is not verified for Codex on Linux."
     }
 
     static func classify(installed: Date, serverStarts: [Date]?) -> QuotaWriter {

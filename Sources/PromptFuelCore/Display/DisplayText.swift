@@ -44,15 +44,15 @@ enum DisplayText {
              "Waiting for a readable selected Claude Code profile.", "The selected profile has no readable account identity.",
              "Disabled in T3 Code.", "Account changed. Restore the selected profile to read this pin.",
              "The selected account changed during this read.", "This account did not report a quota window.",
-             "This T3 cache writer has not been verified for account changes.",
-             "Waiting for an account-bound reading from the verified T3 build.", "Waiting for an account-bound Codex health check.",
+             "T3 Code (Nightly) is missing from Applications or could not be read.", "Waiting for T3 Code.",
+             "Waiting for an account-bound reading from the current T3 install.", "Waiting for an account-bound Codex health check.",
              "The selected T3 and Cursor profiles could not verify the same signed-in user.",
              "Waiting for a readable T3 Cursor account check.",
              "The selected Antigravity profile does not report a remaining allowance.",
              "The source timed out.", "Provider requested a later retry.",
-             "The saved quota owner could not be verified.", "Waiting for the verified T3 Codex server to run.",
-             "The installed T3 package changed. Waiting for a verified Codex writer.",
-             "No single installed T3 nightly package could be verified.", "The installed T3 build could not be identified.",
+             "The saved quota owner could not be verified.", "Waiting for the T3 Codex server to run.",
+             "The installed T3 package changed. Waiting for its Codex server to restart.",
+             "No single installed T3 nightly package was found.",
              "The selected Codex account or T3 writer changed during this read.",
              "A verified Cursor CLI credential source is unavailable for Grok Bot.", "Waiting for a signed-in Cursor profile.",
              "Account changed. Restore the selected Cursor profile to read this pin.", "The selected Cursor profile requires usage access.",
@@ -92,10 +92,6 @@ enum DisplayText {
             }
             if text.range(of: #"\A(?:Billing service|The Claude reset-credit service) returned HTTP [1-5][0-9]{2}\.\z"#,
                           options: .regularExpression) != nil { return text }
-            if text.utf8.count <= 120,
-               text.range(of: #"\AT3 build [0-9]{1,3}(?:\.[0-9]{1,3}){2}[-_]nightly\.[0-9]{8}\.[0-9]{1,9}(?:-[0-9]{1,5})? is not verified for Codex on Linux\.\z"#, options: .regularExpression) != nil {
-                return text
-            }
             if ClaudeResetCredits.needsPermission(text) { return "Connect Claude to read reset credits for this profile." }
             if CursorBotDashboard.needsPermission(text) { return "Connect Cursor to read this profile’s dashboard." }
             return "The source could not verify a current reading."

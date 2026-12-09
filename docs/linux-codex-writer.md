@@ -1,22 +1,26 @@
-# Linux Codex cache provenance
+# Linux Codex cache checks
 
-PromptFuel accepts account-matched Codex quota and reset credits from the following x86-64 Arch releases of `t3code-nightly-bin`. Both releases use the same executable. PromptFuel verifies the SHA-256 of the complete `app.asar` archive against the installed package version. The Cursor quota writer needs a separate audit. [Package versions and file digests](../Sources/PromptFuelCore/Quota/LinuxQuotaWriter.swift)
+PromptFuel reads Codex quota and reset credits on Linux from the cache file that T3 Code writes for each provider instance. Any build of the x86-64 Arch package `t3code-nightly-bin` can supply a reading. PromptFuel checks the installed package and the running server, then checks each reading on its own. The Linux Cursor quota writer needs a separate audit. [Package and server checks](../Sources/PromptFuelCore/Quota/LinuxQuotaWriter.swift)
 
-## What the package writes
+## Package and server checks
 
-The audited Codex writer modules are under `apps/server/dist/` in `/opt/t3code-nightly-bin/resources/app.asar`.
+The pacman database must list exactly one installed `t3code-nightly-bin` package. Otherwise the source shows "No single installed T3 nightly package was found." Root must own the package record, `/opt/t3code-nightly-bin/t3code` and `/opt/t3code-nightly-bin/resources/app.asar`. Group and others must not have write access to any of these files. PromptFuel takes the install time as the latest of the pacman `INSTALLDATE` and the change times of the record, executable and archive.
 
-| Arch package version | Writer module | Module SHA-256 |
-| --- | --- | --- |
-| `0.1.14_nightly.20261202.5597-1` | `runtimeLayer-6NTmYNKG.mjs` | `39b11f1acfece6fd919c5d0323a6c53052a803fabc21ae3e84d406498745432f` |
-| `0.1.15_nightly.20261206.5838-1` | `runtimeLayer-DVbOta35.mjs` | `5ec326b3e83dd765f1ca9d5d82bbce12ac90b939015243aae74c16863fd67cf4` |
+At most one T3 Codex server may run as the current user. Its argument list must start the packaged executable with the server entry point `apps/server/dist/bin.mjs` inside `app.asar`. Its running executable must be the installed file. PromptFuel blocks readings when two servers run, when a server process does not match, or when the server started before the install time. With no server running, the source shows "Waiting for the T3 Codex server to run." If the package is replaced under a running server, the source shows "The installed T3 package changed. Waiting for its Codex server to restart." until the server restarts.
 
-- `probeCodexAppServerProvider` opens an app-server for the configured Codex home. It asks the same client for the account and rate limits. `accountProbeStatus` obtains the email from the account response and the workspace ID from the rate-limit response.
-- `checkCodexProviderStatus` uses one timestamp for the health snapshot and its usage limits. The managed provider discards prior limits across detected account switches. Session notifications update limits on a separate clock. PromptFuel requires both timestamps to match and both owner fields to match the selected native identity.
-- `ProviderRegistry.persistProvider` writes the machine snapshot for the instance to the corresponding cache file. Startup hydration checks the instance and driver. PromptFuel independently checks both, refuses ambiguous sibling accounts and checks the selected owner again before enrolling an identity.
+## Per-reading checks
 
-## When PromptFuel accepts a reading
+Each cached health sample must pass these checks before it counts as a reading.
 
-PromptFuel checks the root-owned pacman record, executable and resource archive. It verifies both file digests and detects changes to inode, size or change time. The server must run the installed executable and the audited entry point. Its process start must follow installation, including the most recent change to the package record or either file. PromptFuel rejects overlapping or mismatched server processes. A sample must follow both the installation and the running server's start, accounting for Linux boot time precision. Future samples cannot populate either row.
+- The cache names the selected T3 instance and the `codex` driver.
+- The owner email and workspace in the cache match the selected native Codex identity.
+- The provider is enabled and authenticated, and its status is `ready`.
+- The health check and its usage limits carry the same timestamp. Session notifications update limits on a separate clock and carry no account identity, so they cannot pass this check.
+- The sample is newer than the install time and the running server's start. Linux reports boot time to whole seconds, so a sample from the server's first second does not count.
+- The sample is not dated in the future.
 
-After the server exits, an existing account binding can preserve an earlier verified reading from this installation. The allowance becomes stale and retained credits are marked cached. Replacing the package invalidates prior evidence. An unsupported build appears in the source explanation and in `promptfuel-noctalia doctor`. A later build requires inspecting its shipped source, repeating the package and running-server checks, and testing an owner-bound sample plus the rejection cases in `LinuxQuotaWriterTests` before changing the allowlist.
+A cache file that fails to decode gives no new reading. Until a sample passes, the source shows a status that names what it is waiting for. When the cache holds no account-bound sample from the current install, that status is "Waiting for an account-bound reading from the current T3 install."
+
+After the server exits, an existing account binding can preserve an earlier reading from this installation. The allowance becomes stale and retained credits are marked cached. Replacing the package invalidates earlier readings, so the pin waits for T3's next account-bound health check.
+
+PromptFuel does not inspect the T3 build that wrote the cache. If a future T3 build attached one account's limits to another account without changing the cache format, PromptFuel would not detect it.

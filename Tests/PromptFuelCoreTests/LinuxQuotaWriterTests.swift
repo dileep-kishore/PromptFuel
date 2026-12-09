@@ -59,13 +59,6 @@ import Testing
 #if os(Linux)
     @Test func aPackageChangeOrAmbiguousServerInvalidatesTheWriter() {
         let install = Date(timeIntervalSince1970: 1_800_000_000)
-        let previous = LinuxQuotaWriter.archiveHashes["0.1.14_nightly.20261202.5597-1"]
-        let current = LinuxQuotaWriter.archiveHashes["0.1.15_nightly.20261206.5838-1"]
-        #expect(previous == "0006a8349ffad4e03617c77563ca7f26e656a9af99b0d61ae4fc133a7f8cb0bb")
-        #expect(current == "c76d5c226864625b4e314cf7bc18b740c7ba184fd9a142e617f61be34966fb3e")
-        #expect(LinuxQuotaWriter.archiveHashes["0.1.15_nightly.20261206.5838-2"] == nil)
-        #expect(LinuxQuotaWriter.unverifiedBuildMessage("1.2.3_nightly.20261207.6000-2").contains("1.2.3-nightly.20261207.6000"))
-        #expect(!LinuxQuotaWriter.unverifiedBuildMessage("bad/package").contains("bad/package"))
         for starts in [nil, [install.addingTimeInterval(-1)], [install, install.addingTimeInterval(5)]] {
             #expect(LinuxQuotaWriter.classify(installed: install, serverStarts: starts) == .linuxBlocked(LinuxQuotaWriter.changed))
         }

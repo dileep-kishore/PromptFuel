@@ -24,14 +24,14 @@ enum CodexQuotaCheck {
             return
         }
         guard let writerInstalledAt = writer.activeSince else {
-            self = .transient(writer.diagnostic ?? "Waiting for a verified T3 writer.")
+            self = .transient(writer.diagnostic ?? "Waiting for T3 Code.")
             return
         }
         guard snapshot.enabled == true, snapshot.status == "ready", snapshot.auth.status == "authenticated",
               snapshot.auth.email != nil, snapshot.auth.workspaceId != nil,
               let checked = snapshot.checkedAt.flatMap(QuotaDate.parse), checked <= now.addingTimeInterval(writer.usesMacSources ? 60 : 0),
               checked >= writerInstalledAt else {
-            self = .transient("Waiting for an account-bound reading from the verified T3 build.")
+            self = .transient("Waiting for an account-bound reading from the current T3 install.")
             return
         }
         guard let limits = snapshot.usageLimits else {

@@ -30,7 +30,7 @@ struct HelperMain {
                 let verified = try await HistoryCollector(directory: temporary).verifyTransport(host: .local)
                 guard verified == 140 else { throw WireFailure.unavailable }
                 print("Protocol 1. Private runtime directory verified. Packaged history projector passed (140 synthetic tokens).")
-                print(QuotaCollector().codexWriterDiagnostic() ?? "T3 Codex writer verified.")
+                print(QuotaCollector().codexWriterDiagnostic() ?? "T3 Codex server is running.")
             } catch {
                 print("Packaged history projector failed. Check the installed resource, Python 3 and process launcher.")
                 exit(1)

@@ -3,14 +3,13 @@ import Testing
 @testable import PromptFuelCore
 
 @Suite struct AccountSnapshotTests {
-    private static let version = "0.1.14-nightly.20261205.5772"
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     struct Files {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         var bindings: URL { root.appendingPathComponent("app/QuotaIdentities") }
-        func collector(_ version: String = AccountSnapshotTests.version) -> QuotaCollector {
-            QuotaCollector(home: root, bindingDirectory: bindings, writerVersion: version)
+        func collector(installed: Date? = .distantPast) -> QuotaCollector {
+            QuotaCollector(home: root, bindingDirectory: bindings, writerInstalledAt: installed)
         }
         func remove() { try? FileManager.default.removeItem(at: root) }
         func json(_ object: [String: Any], _ path: String) throws {
@@ -269,7 +268,7 @@ import Testing
         let x=try await collector.read(.claudeWork,now:now)
         #expect(x.state == .measured && x.windows.map(\.remaining) == [53.75,33] && x.observedAt == recorded)
         #expect(x.details.contains(where:{$0.label.contains("spending")}))
-        #expect(try await f.collector("future").read(.claudeWork,now:now).state == .measured)
+        #expect(try await f.collector(installed: nil).read(.claudeWork,now:now).state == .measured)
         try f.claude(org:"one",subject:"alpha",owner:nil,at:now)
         await expectRetained { try await collector.read(.claudeWork,now:now) }
         try f.claude(org:"one",subject:"alpha",owner:"alpha",at:recorded,profileFetched:now)
@@ -301,10 +300,10 @@ import Testing
         let collector = f.collector()
         let last = try await collector.read(.codexPersonal, now:now)
         #expect(last.windows.first?.remaining == 80 && last.observedAt == now)
-        let reinstalled = QuotaCollector(home:f.root, bindingDirectory:f.bindings, writerVersion:Self.version,
+        let reinstalled = QuotaCollector(home:f.root, bindingDirectory:f.bindings,
                                         writerInstalledAt:now.addingTimeInterval(1))
         await expectRetained { try await reinstalled.read(.codexPersonal, now:now) }
-        await expectRetained { try await f.collector("future").read(.codexPersonal, now:now) }
+        await expectRetained { try await f.collector(installed: nil).read(.codexPersonal, now:now) }
         try f.cache("codex", driver:"codex", org:"p", subject:"user", windows:[], checked:now, includeLimits:false)
         await expectRetained { try await collector.read(.codexPersonal, now:now) }
         let earlier = now.addingTimeInterval(-600)
@@ -321,14 +320,14 @@ import Testing
         try f.json(["ownerSetting":"keep"], stockConfig)
         let stockFiles = [stockSnapshot, stockConfig].map { f.root.appendingPathComponent($0) }
         let before = try stockFiles.map { try Data(contentsOf:$0) }
-        let recovered = try await f.collector("future").read(.codexPersonal, now:now)
+        let recovered = try await f.collector(installed: nil).read(.codexPersonal, now:now)
         #expect(recovered.windows.count == 1 && recovered.windows.first?.remaining == 91 && recovered.observedAt == earlier)
         #expect(try await collector.read(.codexPersonal, now:now).source == recovered.source)
         await expectRetained { try await collector.read(.codexPersonal, now:now, previous:last) }
         var unrelated = last
         unrelated.identity = "another-account"
         #expect(try await collector.read(.codexPersonal, now:now, previous:unrelated).observedAt == earlier)
-        #expect(try await f.collector("future").read(.codexWork, now:now).state == .unavailable)
+        #expect(try await f.collector(installed: nil).read(.codexWork, now:now).state == .unavailable)
         var saved = AppSnapshot()
         saved.accounts[.codexPersonal] = last
         let hold = now.addingTimeInterval(300)
@@ -345,14 +344,14 @@ import Testing
         }
         try f.cache("codex", driver:"codex", org:"w", subject:"work", windows:[week(99)], checked:now)
         #expect(try await collector.read(.codexPersonal, now:now).state == .unavailable)
-        #expect(try await f.collector("future").read(.codexPersonal, now:now, previous:last).state == .unavailable)
+        #expect(try await f.collector(installed: nil).read(.codexPersonal, now:now, previous:last).state == .unavailable)
         try f.cache("codex", driver:"codex", org:"p", subject:"user", windows:[], checked:now, authenticated:false)
         #expect(try await collector.read(.codexPersonal, now:now).state == .unavailable)
-        #expect(try await f.collector("future").read(.codexPersonal, now:now, previous:last).state == .unavailable)
+        #expect(try await f.collector(installed: nil).read(.codexPersonal, now:now, previous:last).state == .unavailable)
         try f.codex(true, org:"w", subject:"work")
-        #expect(try await f.collector("future").read(.codexPersonal, now:now, previous:last).state == .unavailable)
+        #expect(try await f.collector(installed: nil).read(.codexPersonal, now:now, previous:last).state == .unavailable)
         try f.codex(true, org:"new", subject:"another-user")
-        #expect(try await f.collector("future").read(.codexPersonal, now:now, previous:last).state == .unavailable)
+        #expect(try await f.collector(installed: nil).read(.codexPersonal, now:now, previous:last).state == .unavailable)
         #expect(try stockFiles.map { try Data(contentsOf:$0) } == before)
     }
 
@@ -421,7 +420,7 @@ import Testing
             await expectRetained { try await collector.read(.grok, now:usageTime, previous:value) }
         }
         try (health + usage + exchange).write(to:trace)
-        await expectRetained { try await f.collector("unverified-writer").read(.grok, now:usageTime, previous:value) }
+        await expectRetained { try await f.collector(installed: nil).read(.grok, now:usageTime, previous:value) }
         let cache = f.root.appendingPathComponent(".t3/caches/cursor.json")
         try FileManager.default.removeItem(at: cache)
         await expectRetained { try await collector.read(.grok, now:usageTime, previous:value) }
@@ -489,4 +488,23 @@ import Testing
         #expect(unbound.accounts[.claudeWork]?.windows.isEmpty == true)
         #expect(!FileManager.default.fileExists(atPath: binding.path))
     }
+
+#if os(macOS)
+    @Test func anyInstalledT3BuildDatesTheWriterAndAMissingAppDoesNot() throws {
+        let f = Files()
+        defer { f.remove() }
+        let bundle = f.root.appendingPathComponent("T3 Code (Nightly).app")
+        #expect(QuotaCollector.installedWriter(bundle: bundle) == .mac(nil))
+        let plist = try PropertyListSerialization.data(fromPropertyList: ["CFBundleVersion": "9.9.9-nightly.20991231.1"],
+                                                       format: .xml, options: 0)
+        try FileManager.default.createDirectory(at: bundle.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        try plist.write(to: bundle.appendingPathComponent("Contents/Info.plist"))
+        let installed = try #require(QuotaCollector.installedWriter(bundle: bundle).activeSince)
+        var attributes = stat()
+        #expect(stat(bundle.path, &attributes) == 0)
+        // Whole seconds would admit a sample taken earlier in the install's second.
+        #expect(installed == Date(timeIntervalSince1970: Double(attributes.st_ctimespec.tv_sec)
+                                  + Double(attributes.st_ctimespec.tv_nsec) / 1e9))
+    }
+#endif
 }
