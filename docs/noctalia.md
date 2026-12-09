@@ -24,7 +24,7 @@ noctalia msg plugins enable dileep-kishore/promptfuel
 noctalia msg plugins list
 ```
 
-Look for the projector check reporting **140 synthetic tokens** and an **enabled** PromptFuel entry. The doctor also reports whether it recognizes the installed Codex cache writer. That is a separate check from whether your account currently has a usable reading.
+Look for the projector check reporting **140 synthetic tokens** and an **enabled** PromptFuel entry. The doctor also reports whether it finds one installed T3 nightly package and its running Codex server. That is a separate check from whether your account currently has a usable reading.
 
 ## Place it beside Headroom
 
@@ -46,15 +46,15 @@ Click the strip for Overview, History and API. The sliders button opens **Bar ac
 | Reading | What Tsuki needs |
 | --- | --- |
 | Claude Work | The default T3 `claudeAgent` instance with usage access allowed and an account-matched usage record in `~/.claude.json`. **Connect Claude** separately grants access to the Claude CLI credential for this bound account’s reset credits. If the token expires, reset credits resume when Claude Code refreshes the same sign-in. Signing out, changing accounts or choosing **Disconnect Claude** revokes the grant. Credit inventory stays in memory. |
-| Codex Personal and Work | The default `~/.codex` sign-in for Personal. Work needs a separate T3 instance selecting `~/.codex_work` and a distinct sign-in. A reading also needs an account-matched health sample from an audited T3 package and server. An unrecognized upgrade can make this pin unavailable. [Linux writer checks](linux-codex-writer.md) |
+| Codex Personal and Work | The default `~/.codex` sign-in for Personal. Work needs a separate T3 instance selecting `~/.codex_work` and a distinct sign-in. A reading also needs an account-matched health sample from the installed T3 package and its running server. After a T3 upgrade, the pin waits for the restarted server's next health check. [Linux cache checks](linux-codex-writer.md) |
 | Cursor and Grok | Missing local profiles remain visible as unavailable. Cursor Overall needs a verified Linux writer and Grok Bot needs a verified Linux dashboard credential backend. |
 | Antigravity Work and Personal | Select the Antigravity profile in T3 and complete a turn to see its latest activity. The profile needs usage access. Work uses the default `antigravity` instance with `oauth-business`. Personal uses the profile named `Antigravity - Personal`. The standalone CLI reports per-model quotas. PromptFuel reads T3’s account-specific history. |
 | History | Solid bars show recorded tokens for each completed UTC day. A muted bar marks partial coverage and a dot marks a missing reading. History also reports estimated API equivalent and unpriced requests. Optional peers contribute history only. |
 | API | The **API** tab accepts an OpenRouter management key or an Anthropic/OpenAI organization admin key. Use **Add API key…**, **Replace API key…** or **Remove saved key** in the relevant provider section. Enter the key in the masked desktop dialog. Opening the API tab requires no key. |
 
-The Antigravity Work circle estimates the share of your weekly USD budget remaining. PromptFuel prices recorded Work requests from `~/.t3/userdata/usage-antigravity-cache-v1.json`. Linux T3 nightly 5838 writes this file, as does Mac nightly 5772. On Linux nightly 5597, the account detail can show a completed T3 turn. That build keeps request usage in memory, so the Work circle has no estimate when history comes solely from that machine.
+The Antigravity Work circle estimates the share of your weekly USD budget remaining. PromptFuel prices recorded Work requests from `~/.t3/userdata/usage-antigravity-cache-v1.json`. Current Linux and Mac T3 nightlies write this file. Older Linux nightlies, such as 5597, keep request usage in memory. On those builds the account detail can show a completed T3 turn, but the Work circle has no estimate when history comes solely from that machine.
 
-To get your first local estimate on 5838, complete a turn with the Work profile in T3. Open T3’s **Usage → Tokens** and select **Refresh usage** to scan the recorded requests. A first scan with no conversation data leaves the cache file absent. Once T3 has recorded the Work requests, right-click the PromptFuel strip to refresh. The percentage needs a configured weekly budget and requests that PromptFuel can price. Before another Linux T3 upgrade, check the supported Codex builds. [Linux writer checks](linux-codex-writer.md)
+To get your first local estimate, complete a turn with the Work profile in T3. Open T3’s **Usage → Tokens** and select **Refresh usage** to scan the recorded requests. A first scan with no conversation data leaves the cache file absent. Once T3 has recorded the Work requests, right-click the PromptFuel strip to refresh. The percentage needs a configured weekly budget and requests that PromptFuel can price.
 
 ## Match history across machines
 

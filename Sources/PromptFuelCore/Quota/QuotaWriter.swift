@@ -8,8 +8,8 @@ enum QuotaWriter: Equatable, Sendable {
 
     var diagnostic: String? {
         switch self {
-        case .mac(nil): return "This T3 cache writer has not been verified for account changes."
-        case .linuxStopped: return "Waiting for the verified T3 Codex server to run."
+        case .mac(nil): return "T3 Code (Nightly) is missing from Applications or could not be read."
+        case .linuxStopped: return "Waiting for the T3 Codex server to run."
         case .linuxBlocked(let reason): return reason
         default: return nil
         }

@@ -10,13 +10,13 @@ PromptFuel opens local provider files read-only (with file-size limits, `O_NONBL
 - **Claude Code:** `~/.claude.json` (account cache) and `~/.claude/projects/**/*.jsonl` (local token history). Optionally invokes `claude --version` when checking Claude Limit Reset Credits.
 - **Codex:** `~/.codex/auth.json`, `~/.codex_work/auth.json`, local session JSONL logs under `~/.codex` and `~/.codex_work`, and optionally CodexBar's `~/Library/Application Support/CodexBar/codex-account-snapshots.json` or `codexbar` CLI (if installed) for Codex history projection.
 - **Cursor:** `~/.cursor/cli-config.json`.
-- **T3 Code bundle metadata:** `/Applications/T3 Code (Nightly).app/Contents/Info.plist` (to verify the cache writer build).
+- **T3 Code bundle metadata:** `/Applications/T3 Code (Nightly).app/Contents/Info.plist` (to confirm the app is installed and date the cache writer install).
 
 For Antigravity Work pricing, the history projector keeps recognized public model names. For an unlisted model with a valid ID, it sends a SHA-256 lookup key. PromptFuel matches the key against its local T3 Vertex rate catalog. Anyone who knows a candidate model name can check for a match. The repository needs no private model list.
 
 ## Noctalia storage and access
 
-The Linux helper reads the selected T3 and provider files on the local machine. It checks the installed T3 package and running server before using a Codex health sample. The panel receives display values through a same-user Unix socket at `$XDG_RUNTIME_DIR/promptfuel/ipc`. The Luau plugin receives no provider tokens, billing keys or raw identity evidence. [Linux Codex writer checks](linux-codex-writer.md)
+The Linux helper reads the selected T3 and provider files on the local machine. It checks the installed T3 package, the running server and each Codex health sample before using it. The panel receives display values through a same-user Unix socket at `$XDG_RUNTIME_DIR/promptfuel/ipc`. The Luau plugin receives no provider tokens, billing keys or raw identity evidence. [Linux Codex cache checks](linux-codex-writer.md)
 
 Linux stores readings, history ledgers, account bindings, provider grants, and billing revision metadata in `$XDG_STATE_HOME/promptfuel/` (default `~/.local/state/promptfuel/`). Pins, windows, optional peer aliases and the weekly budget live under `$XDG_CONFIG_HOME/promptfuel/` (default `~/.config/promptfuel/`). Billing key values live in the default Secret Service collection. A locked keyring hides affected readings and preserves the retry deadline.
 

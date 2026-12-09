@@ -7,7 +7,6 @@ import Foundation
 public struct QuotaCollector: Sendable {
     private let home: URL
     private let bindingDirectory: URL
-    private static let verifiedMacVersion = "0.1.14-nightly.20261205.5772"
     private let writer: @Sendable () -> QuotaWriter
 
     public func codexWriterDiagnostic() -> String? { writer().diagnostic }
@@ -29,10 +28,8 @@ public struct QuotaCollector: Sendable {
 #endif
     }
 
-    init(home: URL, bindingDirectory: URL, writerVersion: String?, writerInstalledAt: Date = .distantPast) {
-        self.init(home: home, bindingDirectory: bindingDirectory, writer: {
-            .mac(writerVersion == Self.verifiedMacVersion ? writerInstalledAt : nil)
-        })
+    init(home: URL, bindingDirectory: URL, writerInstalledAt: Date?) {
+        self.init(home: home, bindingDirectory: bindingDirectory, writer: { .mac(writerInstalledAt) })
     }
 
     init(home: URL, bindingDirectory: URL, writer: @escaping @Sendable () -> QuotaWriter) {
@@ -42,15 +39,19 @@ public struct QuotaCollector: Sendable {
     }
 
 #if os(macOS)
-    private static func installedWriter() -> QuotaWriter {
+    /// Any T3 build qualifies; its install time bounds which cache samples can count.
+    static func installedWriter(bundle: URL = URL(fileURLWithPath: "/Applications/T3 Code (Nightly).app")) -> QuotaWriter {
         struct Info: Decodable { let CFBundleVersion: String }
-        let bundle = URL(fileURLWithPath: "/Applications/T3 Code (Nightly).app")
-        var attributes = stat()
-        guard stat(bundle.path, &attributes) == 0,
+        var before = stat(), after = stat()
+        guard stat(bundle.path, &before) == 0,
               let data = try? QuotaFile.read(bundle.appendingPathComponent("Contents/Info.plist")),
               let info = try? PropertyListDecoder().decode(Info.self, from: data),
-              info.CFBundleVersion == verifiedMacVersion else { return .mac(nil) }
-        return .mac(Date(timeIntervalSince1970: Double(attributes.st_ctimespec.tv_sec)))
+              !info.CFBundleVersion.isEmpty,
+              // A bundle replaced during the plist read would pair one install's time with another's files.
+              stat(bundle.path, &after) == 0, before.st_dev == after.st_dev, before.st_ino == after.st_ino,
+              before.st_ctimespec.tv_sec == after.st_ctimespec.tv_sec,
+              before.st_ctimespec.tv_nsec == after.st_ctimespec.tv_nsec else { return .mac(nil) }
+        return .mac(Date(timeIntervalSince1970: Double(before.st_ctimespec.tv_sec) + Double(before.st_ctimespec.tv_nsec) / 1e9))
     }
 #endif
 

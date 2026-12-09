@@ -75,6 +75,6 @@ Run `Scripts/test-noctalia.sh core` and `Scripts/test-noctalia.sh projection` in
 
 Because several adapters are intentionally tied to the maintainer's local layout, the main files to adjust if you fork PromptFuel for your own setup are:
 
-- [`Sources/PromptFuelCore/Quota/QuotaCollector.swift`](../Sources/PromptFuelCore/Quota/QuotaCollector.swift) — T3 Nightly bundle path and pinned `CFBundleVersion` check.
+- [`Sources/PromptFuelCore/Quota/QuotaCollector.swift`](../Sources/PromptFuelCore/Quota/QuotaCollector.swift) — T3 Nightly bundle path and install-time check.
 - [`Sources/PromptFuelCore/Quota/QuotaFiles.swift`](../Sources/PromptFuelCore/Quota/QuotaFiles.swift) — T3 provider instance selection (`claudeAgent`, `codex`, `~/.codex_work` `shadowHomePath`, `cursor`, `antigravity`, and `Antigravity - Personal`).
 - [`Sources/PromptFuelCore/History/HistoryHosts.swift`](../Sources/PromptFuelCore/History/HistoryHosts.swift) — Optional SSH peer slots (`historyPeer1`, `historyPeer2`).

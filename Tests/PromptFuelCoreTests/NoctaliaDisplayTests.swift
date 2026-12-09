@@ -76,7 +76,7 @@ import Testing
         sample.billing[.anthropic]?.details = [Fact("Scope", secret)]
         sample.history[0].notes = [secret]
         sample.history[0].accounts[secret] = 42
-        let unsupported = "T3 build 0.1.14-nightly.20261205.5772 is not verified for Codex on Linux."
+        let unsupported = "The installed T3 package changed. Waiting for its Codex server to restart."
         sample.statuses["codexWork"] = SourceStatus(message: unsupported)
         sample.statuses["grok"] = SourceStatus(message: "Waiting for a verified T3 Cursor account check.")
         let backend = "A verified Cursor CLI credential source is unavailable for Grok Bot."
