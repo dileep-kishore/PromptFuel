@@ -30,7 +30,7 @@ local function render()
         end
     end
     for i, pin in ipairs(pins) do
-        local width = vertical and 48 or (pin.id == "openRouter" and 77 or (pin.id == "antigravityWork" and 74 or 67))
+        local width = vertical and 48 or (pin.id == "openRouter" and 77 or 67)
         local cost = width + (i == 1 and 0 or 7)
         if #items > 0 and used + cost > budget then
             tooltip[#tooltip+1] = {key = v.tr("more"), value = tostring(#pins-i+1)}

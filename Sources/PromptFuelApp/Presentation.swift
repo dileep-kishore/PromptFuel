@@ -22,7 +22,7 @@ func menuReadings(snapshot: AppSnapshot, preferences: PinPreferences, now: Date)
             let observed = week.lastContributingObservation
             var spoken = "Estimated " + percent + " of the weekly work budget left. " + week.budgetCoverage
             if let observed { spoken += ". Latest contributing log observed " + Display.age(observed, now: now) }
-            return PinReading(id: id, value: "≈" + percent, spoken: spoken, remaining: remaining,
+            return PinReading(id: id, value: percent, spoken: spoken, remaining: remaining,
                               stale: week.includesCached, observedAt: observed)
         }
         if id == .openRouter {

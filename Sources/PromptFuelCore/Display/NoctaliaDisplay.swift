@@ -187,7 +187,10 @@ public struct NoctaliaDisplay: Encodable, Sendable {
                           observedAt: remaining == nil ? nil : work.lastContributingObservation?.timeIntervalSince1970)
             }
             rows[id] = row
-            if account != .antigravityWork {
+            if account == .antigravityWork {
+                // The bar leaves out the estimate sign to save width; Overview keeps it.
+                row.value = work.budgetRemainingPercent.map(Display.percent) ?? "—"
+            } else {
                 let pin = AccountPresentation(id: account, snapshot: snapshot, selected: preferences.windows[id], now: now)
                 row.title = account == .grok ? "Cursor · Overall" : account.label
                 row.value = pin.pinValue

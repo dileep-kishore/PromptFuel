@@ -41,7 +41,6 @@ enum PinID: String, CaseIterable, Identifiable {
 
     static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
     private static let percentWidth = ceil(("100%" as NSString).size(withAttributes: [.font: valueFont]).width)
-    private static let estimatedPercentWidth = ceil(("≈100%" as NSString).size(withAttributes: [.font: valueFont]).width)
     private static let moneyWidth = ceil(("$-999.99" as NSString).size(withAttributes: [.font: valueFont]).width)
 
     static let markSize: CGFloat = 21
@@ -52,7 +51,6 @@ enum PinID: String, CaseIterable, Identifiable {
     var slotWidth: CGFloat {
         switch self {
         case .openRouter: return Self.discOffset + Self.moneyWidth
-        case .antigravityWork: return Self.percentOffset + Self.estimatedPercentWidth
         default: return Self.percentOffset + Self.percentWidth
         }
     }
