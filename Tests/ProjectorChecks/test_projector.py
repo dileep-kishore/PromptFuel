@@ -366,6 +366,36 @@ class WorkAntigravityProjection(unittest.TestCase):
             settings.write_text(
                 json.dumps({"providerInstances": {"antigravity": config}})
             )
+            google = project()
+            self.assertTrue(google["available"])
+            self.assertEqual(google["accountScope"], page["accountScope"])
+            config["config"]["gcpProject"] = " "
+            settings.write_text(
+                json.dumps({"providerInstances": {"antigravity": config}})
+            )
+            self.assertIn("accessDenied", project()["notes"])
+            config["config"]["gcpProject"] = "private-project"
+            config["displayName"] = "Antigravity - Personal"
+            settings.write_text(
+                json.dumps({"providerInstances": {"antigravity": config}})
+            )
+            self.assertIn("accessDenied", project()["notes"])
+            config["config"]["authMethod"] = "oauth-business"
+            settings.write_text(
+                json.dumps({"providerInstances": {"antigravity": config}})
+            )
+            self.assertIn("accessDenied", project()["notes"])
+            config["config"]["authMethod"] = "oauth-personal"
+            config["displayName"] = 42
+            settings.write_text(
+                json.dumps({"providerInstances": {"antigravity": config}})
+            )
+            self.assertIn("accessDenied", project()["notes"])
+            del config["displayName"]
+            config["config"]["authMethod"] = "gemini-api-key"
+            settings.write_text(
+                json.dumps({"providerInstances": {"antigravity": config}})
+            )
             self.assertFalse(project()["available"])
             cache.unlink()
             self.assertIn("accessDenied", project()["notes"])

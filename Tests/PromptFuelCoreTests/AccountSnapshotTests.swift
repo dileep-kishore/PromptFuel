@@ -369,6 +369,19 @@ import Testing
         let settings = try QuotaFile.decode(QuotaSettings.self, at: f.root.appendingPathComponent(".t3/userdata/settings.json"))
         #expect(settings.selected(.antigravityWork, home: f.root) == nil)
         #expect(settings.selected(.antigravityPersonal, home: f.root)?.id == "antigravity")
+        func workInstance(_ config: [String: Any], name: String? = nil) throws -> String? {
+            var row: [String: Any] = ["driver": "antigravity", "usageAccess": "allowed", "config": config]
+            row["displayName"] = name
+            try f.json(["providerInstances": ["antigravity": row]], ".t3/userdata/settings.json")
+            let file = f.root.appendingPathComponent(".t3/userdata/settings.json")
+            return try QuotaFile.decode(QuotaSettings.self, at: file).selected(.antigravityWork, home: f.root)?.id
+        }
+        let google: [String: Any] = ["authMethod": "oauth-personal", "gcpProject": "work-project"]
+        #expect(try workInstance(google) == "antigravity")
+        #expect(try workInstance(google, name: "Antigravity - Personal") == nil)
+        #expect(try workInstance(["authMethod": "gemini-api-key", "gcpProject": "work-project"]) == nil)
+        #expect(try workInstance(["authMethod": "oauth-personal", "gcpProject": " "]) == nil)
+        #expect(try workInstance(["authMethod": "oauth-personal"]) == nil)
         try f.config()
         try f.cache("cursor",driver:"cursor",org:"one",subject:"x",windows:[week(30)],checked:now)
         #expect(try await collector.read(.grok,now:now).windows.isEmpty)
