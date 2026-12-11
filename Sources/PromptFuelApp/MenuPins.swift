@@ -49,11 +49,13 @@ enum PinID: String, CaseIterable, Identifiable {
     static let slotSpacing: CGFloat = 3
     static let discOffset = markSize + gap
     static let percentOffset = discOffset + discSize + gap
-    var slotWidth: CGFloat {
-        switch self {
-        case .openRouter: return Self.discOffset + Self.moneyWidth
-        default: return Self.percentOffset + Self.percentWidth
-        }
+
+    /// Width of a pin in the strip, from its mark to the end of its value.
+    static func slotWidth(for reading: PinReading) -> CGFloat {
+        // Numbers get a fixed width so the strip does not shift as they change.
+        if reading.remaining != nil { return percentOffset + percentWidth }
+        if reading.id == .openRouter && reading.value.hasPrefix("$") { return discOffset + moneyWidth }
+        return discOffset + ceil((reading.value as NSString).size(withAttributes: [.font: valueFont]).width)
     }
 }
 
@@ -140,7 +142,7 @@ struct StripLayout {
         var used: CGFloat = 0
         for reading in readings {
             let x = fitted.isEmpty ? 0 : used + PinID.slotSpacing
-            let end = x + reading.id.slotWidth
+            let end = x + PinID.slotWidth(for: reading)
             if end > budget && !fitted.isEmpty { break }
             fitted.append(Slot(reading: reading, x: x))
             used = end
