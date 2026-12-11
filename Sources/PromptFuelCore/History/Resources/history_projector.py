@@ -952,25 +952,29 @@ def antigravity(home: Path, out: Projection) -> None:
     access = profile.get("usageAccess")
     config = profile.get("config") or {}
     auth = config.get("authMethod")
+    project = config.get("gcpProject")
+    has_project = isinstance(project, str) and bool(project.strip())
+    name = profile.get("displayName")
+    # Match Swift, which rejects a non-string name and the Personal name for both sign-ins.
+    personal = name is not None and (
+        not isinstance(name, str) or name.lower() == "antigravity - personal"
+    )
+    # agy 1.5.29 dropped oauth-business; a Google sign-in with a GCP project still bills that project.
+    work_auth = not personal and (
+        auth == "oauth-business" or (auth == "oauth-personal" and has_project)
+    )
     if (
         profile.get("enabled") is False
         or access == "denied"
         or (driver is not None and driver != "antigravity")
-        or (auth is not None and auth != "oauth-business")
+        or (auth is not None and not work_auth)
     ):
         if file_signature(settings) != signatures[settings]:
             raise ValueError("work settings changed during read")
         out.available = False
         out.notes.add("accessDenied")
         return
-    project = config.get("gcpProject")
-    if (
-        driver != "antigravity"
-        or access != "allowed"
-        or auth != "oauth-business"
-        or not isinstance(project, str)
-        or not project.strip()
-    ):
+    if driver != "antigravity" or access != "allowed" or not work_auth or not has_project:
         out.available = False
         out.notes.add("unowned")
         return

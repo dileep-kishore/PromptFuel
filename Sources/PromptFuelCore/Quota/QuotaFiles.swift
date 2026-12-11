@@ -127,6 +127,7 @@ struct QuotaInstance: Decodable {
         var shadowHomePath: String?
         var homePath: String?
         var configDir: String?
+        var gcpProject: String?
     }
     let driver: String
     var enabled: Bool?
@@ -156,7 +157,11 @@ struct QuotaSettings: Decodable {
                 let absolute = path.hasPrefix("~/") ? home.appendingPathComponent(String(path.dropFirst(2))) : URL(fileURLWithPath: path)
                 return absolute.standardizedFileURL.path == home.appendingPathComponent(".codex_work").standardizedFileURL.path
             case .antigravityWork:
-                return id == "antigravity" && row.driver == "antigravity" && row.config?.authMethod == "oauth-business" &&
+                // agy 1.5.29 dropped oauth-business; a Google sign-in with a GCP project still bills that project.
+                let project = row.config?.gcpProject?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+                let auth = row.config?.authMethod
+                return id == "antigravity" && row.driver == "antigravity" &&
+                    (auth == "oauth-business" || (auth == "oauth-personal" && project)) &&
                     row.displayName?.lowercased() != "antigravity - personal"
             case .antigravityPersonal:
                 return row.driver == "antigravity" && row.displayName?.lowercased() == "antigravity - personal" &&

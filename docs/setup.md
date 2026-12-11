@@ -53,7 +53,7 @@ PromptFuel reads local files maintained by T3 Code and provider CLIs. It never w
 - **Codex Personal:** T3 instance `codex` (without `shadowHomePath`/`homePath`) plus `~/.codex/auth.json`.
 - **Codex Work:** A separate T3 `codex` instance whose `shadowHomePath` resolves to `~/.codex_work`, signed in to a distinct account from `~/.codex`.
 - **Cursor · Overall & Grok Bot:** A single enabled T3 `cursor` instance plus `~/.cursor/cli-config.json`.
-- **Antigravity Work & Personal:** The Work slot requires the `antigravity` T3 instance with `config.authMethod` set to `oauth-business`. Weekly history also requires a nonempty `config.gcpProject`. The Personal slot selects an Antigravity instance named `Antigravity - Personal`.
+- **Antigravity Work & Personal:** The Work slot requires the `antigravity` T3 instance with `config.authMethod` set to `oauth-business`, or to `oauth-personal` with a nonempty `config.gcpProject`. Antigravity CLI 1.5.29 removed `oauth-business`, and a Google sign-in with a GCP project still bills that project. Weekly history also requires a nonempty `config.gcpProject`. The Personal slot selects an Antigravity instance named `Antigravity - Personal`.
 
 ## Optional interactive Keychain connections
 
