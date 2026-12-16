@@ -433,16 +433,26 @@ extension HistoryCollector {
         #expect(mixed.grokRecordedRequests == 10 && mixed.grokBotActivityPercent == 40)
     }
 
-    @Test func workWeekUsesPacificFridayAcrossBothClockChanges() throws {
+    @Test func workWeekFollowsTheQuotaResetAcrossBothClockChanges() throws {
         let iso = ISO8601DateFormatter()
-        for (first, next, hours) in [("2026-03-06T08:00:00Z", "2026-03-13T07:00:00Z", 167),
-                                     ("2026-10-30T07:00:00Z", "2026-11-06T08:00:00Z", 169)] {
-            let start = try #require(iso.date(from: first)), end = try #require(iso.date(from: next))
+        func date(_ text: String) throws -> Date { try #require(iso.date(from: text)) }
+        let capped = try date("2026-12-15T22:34:37Z"), opened = try date("2026-12-10T16:06:48Z"), resets = try date("2026-12-17T16:06:48Z")
+        #expect(WorkAntigravityWeek.window(containing: capped) == DateInterval(start: opened, end: resets))
+        let beforeAnchor = try date("2026-12-03T16:06:47Z"), previous = try date("2026-11-26T16:06:48Z")
+        #expect(WorkAntigravityWeek.window(containing: beforeAnchor).start == previous)
+        for first in ["2026-03-05T16:06:48Z", "2026-10-29T16:06:48Z", "2027-03-11T16:06:48Z", "2027-11-04T16:06:48Z"] {
+            let start = try date(first)
             let week = WorkAntigravityWeek.window(containing: start)
-            #expect(week.start == start && week.end == end && week.duration == Double(hours * 3600))
-            #expect(WorkAntigravityWeek.window(containing: end.addingTimeInterval(-0.001)) == week)
-            #expect(WorkAntigravityWeek.window(containing: end).start == end)
+            #expect(week.start == start && week.duration == 604_800)
+            #expect(WorkAntigravityWeek.window(containing: week.end.addingTimeInterval(-0.001)) == week)
+            #expect(WorkAntigravityWeek.window(containing: week.end).start == week.end)
         }
+        let summer = try date("2027-06-01T00:00:00Z")
+        // The date follows the test machine's locale; the Pacific clock does not.
+        var day = Date.FormatStyle().month(.abbreviated).day()
+        day.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        #expect(WorkWeekDisplay(saved: nil, now: capped).nextReset == resets.formatted(day) + " · 8:06 a.m. Pacific")
+        #expect(WorkWeekDisplay(saved: nil, now: summer).nextReset == (try date("2027-06-03T16:06:48Z")).formatted(day) + " · 9:06 a.m. Pacific")
     }
 
     @Test func workWeekMergesHostAliasesAndKeepsDatedEvidenceAcrossOfflineRelaunch() async throws {

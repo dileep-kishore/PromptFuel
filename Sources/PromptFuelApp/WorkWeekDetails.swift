@@ -19,11 +19,11 @@ struct WorkWeekDetails: View {
         }
         Text("Missing usage and differences from list prices can change this estimate.")
             .font(.caption).foregroundStyle(.secondary)
-        SectionLabel(title: "Recorded since Friday", detail: "Work profile")
+        SectionLabel(title: "Recorded since Thursday reset", detail: "Work profile")
         InfoRow(title: "Attribution", value: "T3 work profile", detail: "Session logs omit the signed-in user.")
         InfoRow(title: "Recorded tokens", value: week?.tokens?.formatted() ?? "Awaiting records",
                 detail: week.flatMap { $0.tokens == nil ? nil : "\($0.requestCount.formatted()) distinct requests" })
-        InfoRow(title: "Next counter reset", value: display.nextFriday)
+        InfoRow(title: "Next counter reset", value: display.nextReset)
         SectionLabel(title: "Log coverage", detail: week?.tokens == nil ? "" : "Partial")
         ForEach(display.hosts, id: \.self) { host in
             let source = week?.coverage.first { $0.host == host }

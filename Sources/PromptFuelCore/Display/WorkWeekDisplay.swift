@@ -13,7 +13,7 @@ package struct WorkWeekDisplay {
         self.period = period
         self.budgetUSD = budgetUSD.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         staleHosts = Set(HostID.allCases.filter { statuses[$0.rawValue]?.isStale(at: now) == true })
-        // The popup can cross Friday midnight while every collector is asleep.
+        // The popup can cross the weekly reset while every collector is asleep.
         if let saved, saved.start == period.start, saved.end == period.end {
             reading = saved.reading(at: now)
         } else {
@@ -61,13 +61,18 @@ package struct WorkWeekDisplay {
     package var subtitle: String {
         guard let reading else { return "No reading for this week" }
         guard reading.tokens != nil else { return "No verified requests yet" }
-        return includesCached ? "Since Friday · partial, includes cached logs" : "Since Friday · partial logs"
+        return includesCached ? "Since Thursday reset · partial, includes cached logs" : "Since Thursday reset · partial logs"
     }
 
-    package var nextFriday: String {
+    package var nextReset: String {
+        let pacific = TimeZone(identifier: "America/Los_Angeles")!
         var style = Date.FormatStyle().month(.abbreviated).day()
-        style.timeZone = TimeZone(identifier: "America/Los_Angeles")!
-        return period.end.formatted(style) + " · 12:00 a.m. Pacific"
+        style.timeZone = pacific
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = pacific
+        let hour = calendar.component(.hour, from: period.end), minute = calendar.component(.minute, from: period.end)
+        let clock = "\(hour % 12 == 0 ? 12 : hour % 12):" + String(format: "%02d", minute) + (hour < 12 ? " a.m." : " p.m.")
+        return period.end.formatted(style) + " · " + clock + " Pacific"
     }
 
     package var budgetCoverage: String {
