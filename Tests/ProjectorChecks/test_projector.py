@@ -103,10 +103,11 @@ class WorkAntigravityProjection(unittest.TestCase):
                     aliases,
                 ]
 
-            def save(records, other_shard=None):
+            def save(records, other_shard=None, version=2):
                 unrelated = row(start + 17, 2, ["antigravity:11:foreign"])
+                models = {"m": [[1467, 0]]} if version == 2 else {}
                 databases = {
-                    str(work_db): {"c": records},
+                    str(work_db): {"c": records, **models},
                     str(base / "personal" / "other.db"): {"c": [unrelated]},
                 }
                 if other_shard is not None:
@@ -114,7 +115,7 @@ class WorkAntigravityProjection(unittest.TestCase):
                 cache.write_text(
                     json.dumps(
                         {
-                            "version": 1,
+                            "version": version,
                             "strings": [
                                 "secret-model",
                                 "secret-session",
@@ -154,6 +155,13 @@ class WorkAntigravityProjection(unittest.TestCase):
             save(rows)
             page = project()
             self.assertTrue(page["available"])
+            # Peers can still run a T3 build that writes version 1.
+            save(rows, version=1)
+            self.assertEqual(project()["rows"], page["rows"])
+            save(rows, version=3)
+            with self.assertRaisesRegex(ValueError, "unknown work request cache"):
+                project()
+            save(rows)
             self.assertEqual(
                 page["accountScope"],
                 P["digest"]("antigravity-work-project", "private-project"),

@@ -990,8 +990,9 @@ def antigravity(home: Path, out: Projection) -> None:
     signatures[cache] = file_signature(cache)
     doc = read_json(cache, 32 << 20)
     strings, databases = doc["strings"], doc["databases"]
+    # T3 version 2 adds a per-shard model map ("m") and keeps the 13-field candidate layout read here.
     if (
-        doc.get("version") != 1
+        doc.get("version") not in (1, 2)
         or not isinstance(strings, list)
         or not isinstance(databases, dict)
         or len(databases) > 20_000
