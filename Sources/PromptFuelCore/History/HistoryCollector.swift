@@ -246,8 +246,13 @@ public actor HistoryCollector {
                         rejectedScope = true
                         break
                     }
-                    if let existing = ledger.workAntigravity, existing.start == range.lowerBound,
-                       existing.accountScope == page.accountScope { slice = existing }
+                    if let existing = ledger.workAntigravity, existing.accountScope == page.accountScope {
+                        if existing.start == range.lowerBound { slice = existing }
+                        // Its verified requests, interruptions and watermark still apply to the overlapping reset week.
+                        else if WorkAntigravityWeek.isLegacy(existing.start), range.contains(existing.start) {
+                            slice = existing.rebased(to: range)
+                        }
+                    }
                     slice.accountScope = page.accountScope
                 }
                 guard page.available else {
@@ -280,8 +285,10 @@ public actor HistoryCollector {
         if retryRollover, !range.contains(Int64(finished.timeIntervalSince1970 * 1000)) {
             return try await refreshWorkWeek(host: host, now: finished, deadline: deadline, retryRollover: false)
         }
+        // A Friday-start slice from before the Thursday reset can start inside the current week; it is still the older one.
         if let existing = ledger.workAntigravity, existing.start != slice.start,
-           existing.start > slice.start || !slice.available || (slice.observedAt ?? .distantPast) < HistoryLedger.date(slice.start) {
+           existing.start > slice.start && !(WorkAntigravityWeek.isLegacy(existing.start) && range.contains(existing.start)) || !slice.available ||
+               (slice.observedAt ?? .distantPast) < HistoryLedger.date(slice.start) {
             // Sleep or a clock correction can briefly request a week for which the host has no fresh source.
             ledger.workFailedWeek = slice.start
             if existing.start < slice.start, slice.available, slice.accountScope != nil {

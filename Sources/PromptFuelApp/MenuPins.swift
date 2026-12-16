@@ -40,8 +40,6 @@ enum PinID: String, CaseIterable, Identifiable {
     }
 
     static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
-    private static let percentWidth = ceil(("100%" as NSString).size(withAttributes: [.font: valueFont]).width)
-    private static let moneyWidth = ceil(("$-999.99" as NSString).size(withAttributes: [.font: valueFont]).width)
 
     static let markSize: CGFloat = 21
     static let discSize: CGFloat = 15
@@ -52,10 +50,9 @@ enum PinID: String, CaseIterable, Identifiable {
 
     /// Width of a pin in the strip, from its mark to the end of its value.
     static func slotWidth(for reading: PinReading) -> CGFloat {
-        // Numbers get a fixed width so the strip does not shift as they change.
-        if reading.remaining != nil { return percentOffset + percentWidth }
-        if reading.id == .openRouter && reading.value.hasPrefix("$") { return discOffset + moneyWidth }
-        return discOffset + ceil((reading.value as NSString).size(withAttributes: [.font: valueFont]).width)
+        // Digits are monospaced, so swapping one digit for another keeps the width; other text changes can move it.
+        let text = ceil((reading.value as NSString).size(withAttributes: [.font: valueFont]).width)
+        return (reading.remaining != nil ? percentOffset : discOffset) + text
     }
 }
 

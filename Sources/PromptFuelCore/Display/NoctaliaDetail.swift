@@ -81,7 +81,7 @@ extension NoctaliaDisplay {
         if let date = week?.pricingDate { budget.append(Field("Vertex list prices", Display.utc(date))) }
         var recorded = [Field("Attribution", "T3 work profile", "Session logs omit the signed-in user."),
                         Field("Recorded tokens", week?.tokens?.formatted() ?? "Awaiting records",
-                              week.map { "\($0.requestCount) distinct requests" }), Field("Next counter reset", work.nextFriday)]
+                              week.map { "\($0.requestCount) distinct requests" }), Field("Next counter reset", work.nextReset)]
         if let count = week?.conflictedRequests, count > 0 { recorded.append(Field("Excluded disputed requests", count.formatted())) }
         let coverage = work.hosts.map { host in
             let item = week?.coverage.first { $0.host == host }
@@ -89,7 +89,7 @@ extension NoctaliaDisplay {
             return Field(host.label, (cached ? "Cached · " : "") + Display.age(item?.observedAt, now: now),
                          item.map { "\($0.requestCount) recorded requests" })
         }
-        return [Section(title: "Weekly work budget", rows: budget), Section(title: "Recorded since Friday", rows: recorded),
+        return [Section(title: "Weekly work budget", rows: budget), Section(title: "Recorded since Thursday reset", rows: recorded),
                 Section(title: "Log coverage", rows: coverage)]
     }
 }

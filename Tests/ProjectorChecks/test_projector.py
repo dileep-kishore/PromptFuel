@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import os
 import runpy
 import sqlite3
@@ -103,10 +104,11 @@ class WorkAntigravityProjection(unittest.TestCase):
                     aliases,
                 ]
 
-            def save(records, other_shard=None):
+            def save(records, other_shard=None, version=2):
                 unrelated = row(start + 17, 2, ["antigravity:11:foreign"])
+                models = {"m": [[1467, 0]]} if version == 2 else {}
                 databases = {
-                    str(work_db): {"c": records},
+                    str(work_db): {"c": records, **models},
                     str(base / "personal" / "other.db"): {"c": [unrelated]},
                 }
                 if other_shard is not None:
@@ -114,7 +116,7 @@ class WorkAntigravityProjection(unittest.TestCase):
                 cache.write_text(
                     json.dumps(
                         {
-                            "version": 1,
+                            "version": version,
                             "strings": [
                                 "secret-model",
                                 "secret-session",
@@ -154,6 +156,13 @@ class WorkAntigravityProjection(unittest.TestCase):
             save(rows)
             page = project()
             self.assertTrue(page["available"])
+            # Peers can still run a T3 build that writes version 1.
+            save(rows, version=1)
+            self.assertEqual(project()["rows"], page["rows"])
+            save(rows, version=3)
+            with self.assertRaisesRegex(ValueError, "unknown work request cache"):
+                project()
+            save(rows)
             self.assertEqual(
                 page["accountScope"],
                 P["digest"]("antigravity-work-project", "private-project"),
@@ -419,15 +428,25 @@ class WorkAntigravityProjection(unittest.TestCase):
             )
             self.assertEqual(project()["accountScope"], switched["accountScope"])
 
-    def test_week_boundaries_use_pacific_civil_time_across_dst(self):
+    def test_week_boundaries_follow_the_quota_reset(self):
+        swift = (SCRIPT.parents[1] / "WorkAntigravityWeek.swift").read_text()
+        anchor = re.search(r"resetAnchor: Int64 = ([0-9_]+)", swift).group(1)
+        self.assertEqual(int(anchor.replace("_", "")), P["WORK_WEEK_ANCHOR"])
         for first, last in [
-            ("2025-03-07T08:00:00Z", "2025-03-14T07:00:00Z"),
-            ("2025-10-31T07:00:00Z", "2025-11-07T08:00:00Z"),
+            ("2026-03-05T16:06:48Z", "2026-03-12T16:06:48Z"),
+            ("2026-10-29T16:06:48Z", "2026-11-05T16:06:48Z"),
+            ("2026-12-10T16:06:48Z", "2026-12-17T16:06:48Z"),
+            ("2027-03-11T16:06:48Z", "2027-03-18T16:06:48Z"),
+            ("2027-11-04T16:06:48Z", "2027-11-11T16:06:48Z"),
         ]:
             start, end = map(P["millis"], (first, last))
-            self.assertTrue(P["valid_work_week"](start, end))
-            self.assertFalse(P["valid_work_week"](start, end - 1))
-            self.assertFalse(P["valid_work_week"](start + DAY, end + DAY))
+            with patch.object(time, "time_ns", return_value=(end + DAY) * 1_000_000):
+                self.assertTrue(P["valid_work_week"](start, end))
+                self.assertFalse(P["valid_work_week"](start, end - 1))
+                self.assertFalse(P["valid_work_week"](start + DAY, end + DAY))
+        friday, next_friday = map(P["millis"], ("2026-12-11T08:00:00Z", "2026-12-18T08:00:00Z"))
+        with patch.object(time, "time_ns", return_value=next_friday * 1_000_000):
+            self.assertFalse(P["valid_work_week"](friday, next_friday))
 
 
 def message(identity, stamp, output, reason):

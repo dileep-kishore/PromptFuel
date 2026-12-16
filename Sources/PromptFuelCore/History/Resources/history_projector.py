@@ -22,9 +22,10 @@ import sys
 import time
 from contextlib import closing, contextmanager
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 DAY = 86_400_000
+# 2026-12-10T16:06:48Z, when the Antigravity Work quota pool reset; it resets every 7 days. Swift: WorkAntigravityWeek.resetAnchor.
+WORK_WEEK_ANCHOR = 1_796_918_808_000
 PAGE = 20_000
 MAX_FILE_LINE = 12 * 1024 * 1024
 MAX_LEDGER = 32 * 1024 * 1024
@@ -990,8 +991,9 @@ def antigravity(home: Path, out: Projection) -> None:
     signatures[cache] = file_signature(cache)
     doc = read_json(cache, 32 << 20)
     strings, databases = doc["strings"], doc["databases"]
+    # T3 version 2 adds a per-shard model map ("m") and keeps the 13-field candidate layout read here.
     if (
-        doc.get("version") != 1
+        doc.get("version") not in (1, 2)
         or not isinstance(strings, list)
         or not isinstance(databases, dict)
         or len(databases) > 20_000
@@ -1120,14 +1122,9 @@ def envelope(out: Projection, host: str, source: str, offset: int, expected: str
 
 
 def valid_work_week(start: int, end: int) -> bool:
-    pacific = ZoneInfo("America/Los_Angeles")
-    opening, closing = (
-        dt.datetime.fromtimestamp(n / 1000, pacific) for n in (start, end)
-    )
     return (
-        opening.weekday() == 4
-        and opening.time() == dt.time()
-        and closing == opening + dt.timedelta(days=7)
+        (start - WORK_WEEK_ANCHOR) % (7 * DAY) == 0
+        and end == start + 7 * DAY
         and start <= time.time_ns() // 1_000_000
     )
 

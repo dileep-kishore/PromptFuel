@@ -69,18 +69,40 @@ public struct WorkAntigravityWeek: Codable, Equatable, Sendable {
         return earlierReadings?.last { $0.start == start && $0.end == end && $0.futureHostTimes(at: date).isEmpty }
     }
 
+    /// 2026-12-10T16:06:48Z, when the lab's Antigravity Work quota pool reset; it resets every 7 days.
+    /// `history_projector.py` keeps the same value in `WORK_WEEK_ANCHOR`.
+    static let resetAnchor: Int64 = 1_796_918_808_000
+    static let period: Int64 = 7 * HistoryLedger.day
+
     public static func window(containing now: Date) -> DateInterval {
-        var pacific = Calendar(identifier: .gregorian)
-        pacific.timeZone = TimeZone(identifier: "America/Los_Angeles")!
-        let day = pacific.startOfDay(for: now)
-        let sinceFriday = (pacific.component(.weekday, from: day) + 1) % 7
-        let start = pacific.date(byAdding: .day, value: -sinceFriday, to: day)!
-        return DateInterval(start: start, end: pacific.date(byAdding: .day, value: 7, to: start)!)
+        let range = range(containing: now)
+        return DateInterval(start: HistoryLedger.date(range.lowerBound), end: HistoryLedger.date(range.upperBound))
     }
 
     static func range(containing now: Date) -> Range<Int64> {
-        let week = window(containing: now)
-        return Int64(week.start.timeIntervalSince1970 * 1000)..<Int64(week.end.timeIntervalSince1970 * 1000)
+        let millis = Int64(floor(now.timeIntervalSince1970 * 1000))
+        let offset = (millis - resetAnchor) % period
+        let start = millis - (offset < 0 ? offset + period : offset)
+        return start..<(start + period)
+    }
+
+    /// The week a saved slice covers. Slices saved before December 2026 start at Friday midnight Pacific.
+    static func savedRange(startingAt start: Int64) -> Range<Int64>? {
+        let current = range(containing: HistoryLedger.date(start))
+        return current.lowerBound == start ? current : legacyRange(startingAt: start)
+    }
+
+    static func isLegacy(_ start: Int64) -> Bool {
+        range(containing: HistoryLedger.date(start)).lowerBound != start && legacyRange(startingAt: start) != nil
+    }
+
+    private static func legacyRange(startingAt start: Int64) -> Range<Int64>? {
+        var pacific = Calendar(identifier: .gregorian)
+        pacific.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        let date = HistoryLedger.date(start)
+        guard pacific.startOfDay(for: date) == date, pacific.component(.weekday, from: date) == 6,
+              let end = pacific.date(byAdding: .day, value: 7, to: date) else { return nil }
+        return start..<Int64(end.timeIntervalSince1970 * 1000)
     }
 
     static func report(_ ledgers: [HostID: HistoryLedger], hosts: [HostID] = HostID.allCases, now: Date, rates: HistoryRates = .init()) -> Self? {
@@ -249,10 +271,10 @@ struct WorkWeekSlice: Codable {
     var outsideAliases: Set<String>?
 
     var isValid: Bool {
-        guard (0..<253_402_300_800_000).contains(start) else { return false }
-        let range = WorkAntigravityWeek.range(containing: HistoryLedger.date(start))
+        guard (0..<253_402_300_800_000).contains(start),
+              let range = WorkAntigravityWeek.savedRange(startingAt: start) else { return false }
         let latest = cacheWatermark.map(HistoryLedger.date) ?? observedAt ?? .distantPast
-        return range.lowerBound == start && requests.rows.count <= 100_000 && requests.conflicts.count <= 100_000 &&
+        return requests.rows.count <= 100_000 && requests.conflicts.count <= 100_000 &&
             (interruptedAliases.map { $0.count <= 100_000 && $0.allSatisfy(HistoryLedger.digest) } ?? true) &&
             (accountScope.map(HistoryLedger.digest) ?? true) &&
             (cacheWatermark.map { (0...253_402_300_800_000).contains($0) } ?? true) &&
@@ -265,6 +287,18 @@ struct WorkWeekSlice: Codable {
             (requests.rows.isEmpty || observedAt != nil) && requests.rows.allSatisfy { HistoryLedger.date($0.stamp) <= latest } &&
             (observedAt.map { (0...253_402_300_800).contains($0.timeIntervalSince1970) } ?? true) &&
             (checkedAt.map { (0...253_402_300_800).contains($0.timeIntervalSince1970) } ?? true)
+    }
+
+    /// A Friday-start slice from before the reset moved, carried into the reset week that contains its start.
+    /// Its conflicts, undated outside aliases and later prior stamps can all lie inside that week; the next scan rebuilds them.
+    func rebased(to range: Range<Int64>) -> WorkWeekSlice {
+        var carried = requests
+        carried.rows.removeAll { !range.contains($0.stamp) }
+        carried.conflicts = []
+        carried.evidence = carried.evidence?.filter { $0.priorStamp.map { $0 < range.lowerBound } ?? true }
+        return WorkWeekSlice(start: range.lowerBound, accountScope: accountScope, cacheWatermark: cacheWatermark,
+                             includesRetained: includesRetained, interruptedAliases: interruptedAliases, observedAt: observedAt,
+                             checkedAt: checkedAt, available: available, note: note, requests: carried)
     }
 
     mutating func accept(_ pages: [HistoryPage], host: HostID, range: Range<Int64>, now: Date, trustedSince: Int64? = nil) throws {

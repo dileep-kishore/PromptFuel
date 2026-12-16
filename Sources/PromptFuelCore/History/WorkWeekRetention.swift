@@ -17,12 +17,13 @@ enum WorkWeekRetention {
         // A legacy work hash can disprove a date without attributing any tokens to a project.
         guard let slice = ledger.workAntigravity, slice.accountScope == nil || slice.accountScope == ledger.workProjectScope,
               slice.start < range.lowerBound,
+              let sliceRange = WorkAntigravityWeek.savedRange(startingAt: slice.start),
               slice.checkedAt.map({ $0 <= now }) ?? true else { return groups }
         for row in slice.requests.rows where cutoff.contains(row.stamp) {
             groups.append(WorkWeekPriorGroup(latest: row.stamp, aliases: row.aliases ?? [row.id]))
         }
         // Contested copies have no single timestamp. The last observation bounds the prior-week copy.
-        let end = WorkAntigravityWeek.range(containing: HistoryLedger.date(slice.start)).upperBound
+        let end = sliceRange.upperBound
         let latest = min(end - 1, slice.observedAt.map { Int64($0.timeIntervalSince1970 * 1000) } ?? end - 1)
         if cutoff.contains(latest) {
             groups.append(contentsOf: slice.requests.conflicts.map { WorkWeekPriorGroup(latest: latest, aliases: $0) })
@@ -33,7 +34,7 @@ enum WorkWeekRetention {
             legacy.subtract(item.aliases)
             if cutoff.contains(stamp) { groups.append(WorkWeekPriorGroup(latest: stamp, aliases: item.aliases)) }
         }
-        // Legacy cache entries recorded only that these hashes came before this Friday.
+        // Legacy cache entries recorded only that these hashes came before this slice's week.
         if cutoff.contains(slice.start - 1) {
             groups.append(contentsOf: legacy.map { WorkWeekPriorGroup(latest: slice.start - 1, aliases: [$0]) })
         }

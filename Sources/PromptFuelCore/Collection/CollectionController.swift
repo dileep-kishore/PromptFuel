@@ -331,6 +331,8 @@ open class CollectionController {
             + snapshot.statuses.values.compactMap(\.staleAfter)
             + [snapshot.cursorBotAllowance?.reset, snapshot.cursorBotAllowance?.trialExpiresAt].compactMap { $0 }
             + (snapshot.workAntigravityWeek?.futureHostTimes(at: now) ?? [])
+            // The Work week resets 48 seconds into a minute.
+            + [WorkAntigravityWeek.window(containing: now).end]
         let credits = [AccountID.claudeWork, .codexPersonal, .codexWork]
             .compactMap { resetCredits(for: $0)?.inventory.nextExpiry(after: now) }
         let next = (boundaries + credits).filter { $0 > now }.min()?.timeIntervalSince1970 ?? minute

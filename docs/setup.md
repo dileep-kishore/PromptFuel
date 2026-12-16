@@ -103,9 +103,9 @@ Peer requirements:
 
 ## Optional weekly work budget estimate
 
-The Antigravity Work detail view tracks local recorded request tokens over a weekly reporting window starting **Friday midnight Pacific** (chosen as a consistent local reporting boundary). By default, no dollar budget is configured.
+The Antigravity Work detail view tracks local recorded request tokens over a weekly window that starts when the Antigravity Work quota pool resets: **Thursday at 16:06:48 UTC** (8:06 a.m. Pacific standard time, 9:06 a.m. daylight time). PromptFuel took that time from T3's "Quota pool exhausted" errors in December 2026; if the reset moves, `WorkAntigravityWeek.resetAnchor` and `WORK_WEEK_ANCHOR` in the projector need the new time. By default, no dollar budget is configured.
 
-If you want PromptFuel to show an estimated remaining percentage against a personal weekly USD target, set a positive float value and relaunch PromptFuel:
+If you want PromptFuel to show an estimated remaining percentage against a personal weekly USD target, set a positive float value and relaunch PromptFuel. In December 2026 the pool ran out at about $260 of estimated spend, so $250 tracks it closely:
 
 ```bash
 defaults write io.github.dileep-kishore.PromptFuel workWeeklyBudgetUSD -float 100
