@@ -322,6 +322,33 @@ import Testing
         #expect(gates.waiting.count == 2)
     }
 
+    @Test func manualRefreshRescansEveryHostWithinTheHourThroughTheSlotCap() async throws {
+        let clock = Clock()
+        let scheduler = engine(clock)
+        let gates = Gates()
+        for id in ["a","b","c"] {
+            scheduler.register(id, kind: .host) { await gates.block(id); return .history(clock.now) }
+        }
+        defer { scheduler.stop(); gates.releaseAll() }
+        scheduler.start()
+        try await waitUntil({ gates.waiting.count == 2 }, "Two hosts start the first scan")
+        gates.release("a")
+        gates.release("b")
+        try await waitUntil({ gates.waiting["c"] != nil }, "The third host takes a freed slot")
+        gates.release("c")
+        try await waitUntil({ scheduler.statuses["c"]?.lastSuccess != nil }, "All hosts finish the first scan")
+        clock.advance(60)
+        scheduler.refresh()
+        try await waitUntil({ gates.waiting.count == 2 }, "A manual press rescans hosts inside the hourly interval")
+        #expect(gates.starts.count == 5)
+        // A second press must not requeue the scanning hosts ahead of the queued one.
+        scheduler.refresh()
+        let queued = Set(["a","b","c"]).subtracting(gates.waiting.keys)
+        gates.release(gates.waiting.keys.sorted()[0])
+        try await waitUntil({ queued.allSatisfy { gates.waiting[$0] != nil } }, "A host over the slot cap stays queued for the manual press")
+        #expect(gates.starts.count == 6)
+    }
+
     @Test func oldCredentialCompletionIsDiscardedBeforeReplacementCollects() async throws {
         let clock = Clock()
         let scheduler = engine(clock)
@@ -699,18 +726,18 @@ import Testing
             scheduler.start()
         }
         scheduler.refresh()
-        try await Task.sleep(for: .milliseconds(10))
-        #expect(calls.values.allSatisfy { $0 == 1 })
+        try await waitUntil({ calls["peer"] == 2 }, "A manual press rescans the host despite its corrected anchor")
+        #expect(calls["quota"] == 1 && calls["wallet"] == 1 && calls["held"] == 1)
         clock.advance(1)
         scheduler.refresh()
-        try await waitUntil({ calls["quota"] == 2 }, "Manual quota floor expires at 120 seconds")
+        try await waitUntil({ calls["quota"] == 2 && calls["peer"] == 3 }, "Manual quota floor expires at 120 seconds")
         clock.advance(3479)
         scheduler.refresh()
-        try await Task.sleep(for: .milliseconds(10))
-        #expect(calls["wallet"] == 1 && calls["peer"] == 1 && calls["held"] == 1)
+        try await waitUntil({ calls["peer"] == 4 }, "Every manual press rescans the host")
+        #expect(calls["wallet"] == 1 && calls["held"] == 1)
         clock.advance(1)
         scheduler.refresh()
-        try await waitUntil({ calls["wallet"] == 2 && calls["peer"] == 2 }, "Billing and host floors expire at one hour")
+        try await waitUntil({ calls["wallet"] == 2 }, "Billing floor expires at one hour")
         clock.advance(4199)
         scheduler.refresh()
         try await Task.sleep(for: .milliseconds(10))
