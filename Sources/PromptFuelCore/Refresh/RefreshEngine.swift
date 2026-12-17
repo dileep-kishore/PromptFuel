@@ -32,6 +32,8 @@ public final class RefreshEngine {
     private static let keychainRetryDelay: TimeInterval = 5
     private var lastMenuOpenAt: Date?
     private var pendingManual = false
+    // A manual press rescans every idle history host, skipping the hourly floor; hosts over the slot cap stay queued.
+    private var pendingManualHosts: Set<String> = []
     private var queued: Task<Void, Never>?
     private var timer: Task<Void, Never>?
     private let clock: () -> Date
@@ -73,7 +75,10 @@ public final class RefreshEngine {
         guard var source = sources[key], source.enabled != enabled else { return }
         source.enabled = enabled
         sources[key] = source
-        if !enabled { running[key]?.cancel() }
+        if !enabled {
+            running[key]?.cancel()
+            pendingManualHosts.remove(key)
+        }
         requestEvaluation()
     }
 
@@ -120,6 +125,7 @@ public final class RefreshEngine {
     public func sleep() {
         guard phase == .running else { return }
         phase = .sleeping
+        pendingManualHosts = []
         cancelWork()
     }
 
@@ -135,6 +141,7 @@ public final class RefreshEngine {
 
     public func stop() {
         phase = .stopped
+        pendingManualHosts = []
         cancelWork()
     }
 
@@ -146,6 +153,7 @@ public final class RefreshEngine {
     public func refresh() {
         guard phase == .running else { return }
         pendingManual = true
+        pendingManualHosts.formUnion(sources.filter { $0.value.kind == .host && $0.value.enabled && running[$0.key] == nil }.keys)
         requestEvaluation()
     }
 
@@ -261,6 +269,10 @@ public final class RefreshEngine {
             }
             guard running[key] == nil else { continue }
             if source.kind == .host && hostSlots.count >= 2 { continue }
+            if source.kind == .host, pendingManualHosts.remove(key) != nil {
+                launch(key, source: source)
+                continue
+            }
             let floor: TimeInterval = source.kind == .quota ? 120 : 3600
             let due = nextDate(key, source: source, interval: manual ? floor : scheduledInterval)
             if due <= now {

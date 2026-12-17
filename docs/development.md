@@ -68,7 +68,7 @@ Run `Scripts/test-noctalia.sh core` and `Scripts/test-noctalia.sh projection` in
 `RefreshEngine` schedules each source independently and pauses all work when the host sleeps:
 
 - **Quota and allowance sources:** Adaptive cadence driven by `AdaptiveRefreshPolicyCore` (2 minutes after recent menu interaction, 5 minutes while warm, 15 minutes when idle, 30 minutes on long idle or under Low Power Mode / serious–critical thermal pressure), with small per-source jitter and a 2-minute manual refresh floor.
-- **Billing and history hosts:** Hourly cadence (with jitter and an hourly manual floor), capping concurrent history host scans at 2.
+- **Billing and history hosts:** Hourly cadence with jitter, capping concurrent history host scans at 2. Manual billing refreshes keep an hourly floor. A manual refresh rescans every history host right away, and hosts beyond the two-scan cap wait for a free slot.
 - **Retries and rate limits:** Transient failures back off exponentially (capped at 1 hour); HTTP `Retry-After` headers are honored and persisted in `refresh-state-v1.json`.
 
 ## Adapting PromptFuel to a different setup
