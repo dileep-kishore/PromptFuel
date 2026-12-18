@@ -149,6 +149,7 @@ local function sample()
         hosts = {"local"}, preferences = {order = ids, enabled = ids, windows = {claudeWork = "Weekly"}}}
     for i,id in ipairs(ids) do
         local row = {id = id, title = id, value = tostring(i*10) .. "%", remaining = i*10, stale = false}
+        if id == "claudeWork" then row.reset = "Resets Tue 9:38 PM · 3d 20h" end
         d.pins[#d.pins+1] = row
         d.overview[#d.overview+1] = row
         if id ~= "openRouter" then
@@ -195,6 +196,7 @@ local function interactions()
     bar.onClick(); check(h.panels == 1,"real bar hook toggles target")
     panel.onOpen(); h:answer(h:take("opened"),g1,1)
     check(keyed(panel.tree,"account-grokBot"), "non-default profile reachable")
+    check(contains(keyed(panel.tree,"account-claudeWork"),"Resets Tue 9:38 PM · 3d 20h"),"overview row shows the next reset")
     click(panel,"account-grokBot")
     check(not find(panel.tree,function(n) return n.props.key == "grant-grok" end),"unavailable backend offers no connection")
     click(panel,"back"); click(panel,"account-claudeWork")
@@ -314,6 +316,9 @@ local function projected(display)
     check(#groups(bar.tree) == #display.pins,"every projected pin reaches the bar")
     pane.onOpen()
     h:answer(h:take("opened"),g1,1)
+    for _, row in ipairs(display.overview) do
+        if row.reset then check(contains(keyed(pane.tree,"account-" .. row.id),row.reset),"projected reset renders: " .. row.id) end
+    end
     for _, detail in ipairs(display.details) do
         click(pane,"account-" .. detail.id)
         for _, section in ipairs(detail.sections) do

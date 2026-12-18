@@ -30,6 +30,7 @@ public struct NoctaliaDisplay: Encodable, Sendable {
         var title: String
         var value: String
         var status: String?
+        var reset: String?
         var remaining: Double?
         var paceMark: Double?
         var stale = false
@@ -177,12 +178,12 @@ public struct NoctaliaDisplay: Encodable, Sendable {
             let title = account == .grok ? "Cursor · Overall" : [account.label, windowName].compactMap { $0 }.joined(separator: " · ")
             let status = quota.overviewStatus(at: now)
             var row = Row(id: id, title: title, value: quota.overviewValue, status: status == windowName ? nil : status,
-                          remaining: quota.remaining, paceMark: quota.paceMark(at: now), stale: quota.stale && quota.reading?.observedAt != nil,
+                          reset: quota.resetLabel(at: now), remaining: quota.remaining, paceMark: quota.paceMark(at: now), stale: quota.stale && quota.reading?.observedAt != nil,
                           observedAt: quota.reading?.observedAt?.timeIntervalSince1970, creditCount: credit?.overviewCount)
             if account == .antigravityWork {
                 let remaining = work.budgetRemainingPercent
                 row = Row(id: id, title: account.label, value: remaining.map { "≈" + Display.percent($0) } ?? "—",
-                          status: work.budgetStatus(at: now), remaining: remaining, paceMark: work.budgetPaceMark(at: now),
+                          status: work.budgetStatus(at: now), reset: Display.reset(work.period.end, now: now), remaining: remaining, paceMark: work.budgetPaceMark(at: now),
                           stale: remaining != nil && work.includesCached,
                           observedAt: remaining == nil ? nil : work.lastContributingObservation?.timeIntervalSince1970)
             }
@@ -201,7 +202,7 @@ public struct NoctaliaDisplay: Encodable, Sendable {
             details.append(Self.accountDetail(account, quota: quota, message: snapshot.statuses[id]?.message, credit: credit, grok: grok, work: work,
                                               now: now, connected: connected, canConnect: canConnect))
         }
-        rows["grokBot"] = Row(id: "grokBot", title: "Grok Bot", value: grok.value, status: grok.overviewStatus,
+        rows["grokBot"] = Row(id: "grokBot", title: "Grok Bot", value: grok.value, status: grok.overviewStatus, reset: grok.resetLabel,
                               remaining: grok.remaining, stale: grok.remaining != nil && grok.status?.isStale(at: now) == true,
                               observedAt: grok.reading?.observedAt.timeIntervalSince1970)
         pins = preferences.enabled.compactMap { pinRows[$0] }

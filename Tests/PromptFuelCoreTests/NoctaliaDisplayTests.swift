@@ -24,6 +24,8 @@ import Testing
         #expect(display.pins.map(\.id) == pins)
         #expect(display.overview.map(\.id) == ["claudeWork", "codexPersonal", "codexWork", "antigravityWork",
                                                "antigravityPersonal", "grok", "grokBot", "openRouter"])
+        #expect(display.overview.filter { $0.reset?.hasPrefix("Resets ") == true }.map(\.id)
+                == ["claudeWork", "codexPersonal", "codexWork", "antigravityWork", "grok", "grokBot"])
         // Tests/Noctalia/ui.lua renders this projection through the plugin.
         if let output = ProcessInfo.processInfo.environment["PROMPTFUEL_PROJECTION_OUTPUT"] {
             try JSONEncoder().encode(display).write(to: URL(fileURLWithPath: output), options: .atomic)
