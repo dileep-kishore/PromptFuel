@@ -35,6 +35,7 @@ struct SubscriptionOverviewRow: View {
     let value: String
     let remaining: Double?
     var paceMark: Double? = nil
+    var reset: String? = nil
     var status: String? = nil
     var credits: String? = nil
     var estimated = false
@@ -44,6 +45,9 @@ struct SubscriptionOverviewRow: View {
             ProviderMark(id: id).frame(width: 16)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium))
+                if let reset {
+                    Text(reset).font(.callout).monospacedDigit().foregroundStyle(.primary.opacity(0.76))
+                }
                 if status != nil || credits != nil {
                     Text([status, credits].compactMap { $0 }.joined(separator: " · "))
                         .font(.callout).foregroundStyle(.primary.opacity(0.76))

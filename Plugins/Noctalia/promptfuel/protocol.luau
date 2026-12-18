@@ -55,7 +55,7 @@ local function uuid(value)
 end
 
 local row = object({ id = overviewID, title = stringValue, value = stringValue, stale = bool }, {
-    remaining = finite, status = stringValue, paceMark = finite, observedAt = finite, creditCount = stringValue,
+    remaining = finite, status = stringValue, reset = stringValue, paceMark = finite, observedAt = finite, creditCount = stringValue,
 })
 local fact = object({ title = stringValue, value = stringValue }, { detail = stringValue })
 local section = object({ title = stringValue, rows = array(fact, 512) })

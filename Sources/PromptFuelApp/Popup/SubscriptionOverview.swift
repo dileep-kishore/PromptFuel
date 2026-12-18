@@ -38,6 +38,7 @@ struct SubscriptionOverview: View {
             let value = percent.map { "≈" + Display.percent($0) } ?? "—"
             overviewButton(SubscriptionOverviewRow(id: id, title: id.name, value: value,
                 remaining: percent, paceMark: work.budgetPaceMark(at: model.now),
+                reset: Display.reset(work.period.end, now: model.now),
                 status: work.budgetStatus(at: model.now), estimated: true)) { navigation.account = id }
         } else if let account = id.account {
             let selected = id == .grok ? "Overall" : preferences.selection.windows?[id.rawValue]
@@ -50,6 +51,7 @@ struct SubscriptionOverview: View {
             let status = quota.overviewStatus(at: model.now)
             overviewButton(SubscriptionOverviewRow(id: id, title: title,
                 value: quota.overviewValue, remaining: quota.remaining, paceMark: quota.paceMark(at: model.now),
+                reset: quota.resetLabel(at: model.now),
                 status: status == windowName ? nil : status, credits: credits?.overviewCount)) {
                 navigation.showBotFirst = false
                 navigation.account = id
@@ -64,7 +66,7 @@ struct SubscriptionOverview: View {
             if account == .grok {
                 let bot = botAllowance
                 overviewButton(SubscriptionOverviewRow(id: id, title: "Grok Bot", value: bot.value,
-                    remaining: bot.remaining, status: bot.overviewStatus),
+                    remaining: bot.remaining, reset: bot.resetLabel, status: bot.overviewStatus),
                     identifier: "PromptFuel.grokBotAllowance") {
                     navigation.showBotFirst = true
                     navigation.account = id
@@ -88,7 +90,7 @@ struct SubscriptionOverview: View {
                                 action: @escaping () -> Void) -> some View {
         let allowance = row.remaining == nil ? row.value : row.value + " left"
         let spoken = [row.title, row.estimated && row.remaining != nil ? "Estimated budget" : nil,
-                      allowance == "—" ? nil : allowance, row.status, row.credits]
+                      allowance == "—" ? nil : allowance, row.reset, row.status, row.credits]
             .compactMap { $0 }.joined(separator: ", ")
         return Button(action: action) { row }
             .buttonStyle(.plain)

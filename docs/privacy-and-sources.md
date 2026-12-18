@@ -40,8 +40,8 @@ Linux stores readings, history ledgers, account bindings, provider grants, and b
 PromptFuel uses the macOS Keychain in two ways:
 
 1. **PromptFuel's own billing keys (`io.github.dileep-kishore.PromptFuel.billing.v1`):** Stores any OpenRouter, Anthropic, or OpenAI billing keys you enter in the API tab. Background refreshes read these non-interactively (no surprise Keychain dialogs).
-2. **Existing provider CLI tokens:** A matching profile can use Keychain access already granted to PromptFuel during a silent refresh. When macOS requires permission, only the corresponding Connect button can show a permission prompt.
-   - Clicking **Connect Claude** requests Keychain access to `Claude Code-credentials` (for your current macOS account) to read Claude Limit Reset Credits. Fetched credit inventory is kept in memory only and is not persisted to `snapshot-v1.json` (server `Retry-After` holds are persisted so PromptFuel respects rate limits across restarts).
+2. **Existing provider CLI tokens:** A matching profile reads its existing CLI sign-in during a silent refresh. For Cursor, PromptFuel uses Keychain access already granted to it. When macOS requires permission, only the Connect Cursor… button can show a permission prompt.
+   - To read Claude Limit Reset Credits, PromptFuel runs `/usr/bin/security find-generic-password -s "Claude Code-credentials" -a <macOS user> -w` for your current macOS account. Claude Code writes that item with `/usr/bin/security`, so the item already trusts that tool. The read shows no Keychain access dialog (macOS still asks for your password if the login keychain is locked) and does not depend on PromptFuel's code signature, so the Mac app has no Connect Claude button. Fetched credit inventory is kept in memory only and is not persisted to `snapshot-v1.json` (server `Retry-After` holds are persisted so PromptFuel respects rate limits across restarts).
    - Clicking **Connect Cursor…** requests Keychain access to `cursor-access-token` (`cursor-user`) to read the Grok Bot dashboard meter.
 
 Both meters send the existing CLI sign-in token as a bearer credential to the same provider that issued it. The Claude reader sends the installed CLI version in the `claude-cli/<version> (external, cli)` user agent. These Claude OAuth and Cursor DashboardService readers depend on client endpoints whose contracts may change independently of public billing APIs.
@@ -55,7 +55,7 @@ The Mac uses an ephemeral `URLSession` with cookies, URL caching and credential 
 | **OpenRouter billing** | `https://openrouter.ai/api/v1/credits`, `/key`, `/activity` | Only if an OpenRouter key is saved in the API tab (hourly cadence). |
 | **Anthropic billing** | `https://api.anthropic.com/v1/organizations/analytics/cost` | Only if an Anthropic Admin key is saved in the API tab (hourly cadence). |
 | **OpenAI billing** | `https://api.openai.com/v1/organization/costs` | Only if an OpenAI Admin key is saved in the API tab (hourly cadence). |
-| **Claude Limit Reset Credits** | `https://api.anthropic.com/api/oauth/profile`, `/api/oauth/usage?cedar_ember=1` | When the bound Claude Work profile matches and the Mac Keychain or Linux Connect Claude grant permits access. |
+| **Claude Limit Reset Credits** | `https://api.anthropic.com/api/oauth/profile`, `/api/oauth/usage?cedar_ember=1` | When the bound Claude Work profile matches. The Mac reads Claude Code's Keychain item without a prompt. Linux also requires the Connect Claude grant. |
 | **Grok Bot allowance** | `https://api2.cursor.sh/aiserver.v1.DashboardService/GetMe`, `/GetSandUsageStatus` | When the selected Cursor profile matches and Keychain grants access. |
 | **Optional SSH history peers** | `/usr/bin/ssh` to `historyPeer1` / `historyPeer2` | Runs for explicitly configured peers. The Mac uses preferences and Linux uses the helper’s `peer` command. |
 

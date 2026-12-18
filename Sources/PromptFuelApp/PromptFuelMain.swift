@@ -70,7 +70,7 @@ final class MenuController: NSObject, NSApplicationDelegate {
     let preferences: PinPreferences
     let navigation = PopupNavigation()
     let capsule = CapsuleView(frame: .zero)
-    let panel = MenuPanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: 580),
+    let panel = MenuPanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: 600),
                           styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     private(set) var item: NSStatusItem!
     private var cancellables: Set<AnyCancellable> = []
@@ -242,7 +242,7 @@ final class MenuController: NSObject, NSApplicationDelegate {
         let screen = anchorWindow.screen ?? NSScreen.main
         let bounds = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1280, height: 800)
         let width = min(400, bounds.width - 12)
-        let height = min(model.loadState == .failed ? 175 : 572, bounds.height - 12)
+        let height = min(model.loadState == .failed ? 175 : 600, bounds.height - 12)
         let x = max(bounds.minX + 5, min(anchor.maxX - width, bounds.maxX - width - 5))
         let y = max(bounds.minY + 5, min(anchor.minY - height - 3, bounds.maxY - height))
         panel.setFrame(CGRect(x: x, y: y, width: width, height: height), display: false)

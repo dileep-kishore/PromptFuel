@@ -16,6 +16,11 @@ package struct GrokBotPresentation {
     package var remaining: Double? { trialEnded || windowEnded ? nil : reading?.remaining }
     package var value: String { remaining.map(Display.percent) ?? (trialEnded || windowEnded ? "Ended" : "—") }
 
+    package var resetLabel: String? {
+        guard remaining != nil, let reset = reading?.reset else { return nil }
+        return Display.reset(reset, now: now)
+    }
+
     package var overviewStatus: String? {
         if trialEnded { return "Trial ended" }
         if windowEnded { return "Awaiting reset" }

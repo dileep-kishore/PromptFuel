@@ -44,6 +44,7 @@ local function overview()
         previous = group
         local info = {v.line({v.mark(id, 18), v.label(row.title), v.space(), v.heading(row.value),
             ui.glyph({name = "chevron-right", size = 13, color = "on_surface_variant"})})}
+        if row.reset then info[#info+1] = v.label(row.reset, 12, true) end
         if row.remaining ~= nil then
             info[#info+1] = ui.progress({progress = math.max(0,math.min(1,row.remaining/100)), marker = row.paceMark,
                 fill = row.stale and "outline" or "primary", track = "outline_variant", height = 4, radius = 2})

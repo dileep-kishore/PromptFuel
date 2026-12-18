@@ -2,16 +2,12 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-#if canImport(Security)
-import LocalAuthentication
-import Security
-#endif
 
 public struct ClaudeResetCredits: Sendable {
     public static let sourceKey = "claudeResetCredits"
     private let home: URL
     private let bindingsDirectory: URL
-    private let credential: @Sendable (Bool) throws -> Data
+    private let credential: @Sendable (Bool) async throws -> Data
     private let version: @Sendable (URL) async throws -> String
     private let fetch: @Sendable (URLRequest) async throws -> BillingHTTPReply
     private let consent: ProviderConsent?
@@ -29,12 +25,12 @@ public struct ClaudeResetCredits: Sendable {
            fetch: { try await BillingHTTP.fetch($0) }, clock: { Date() }, consent: consent)
         #else
         self.init(home: home, bindingsDirectory: PromptFuelPaths.bindingsDirectory,
-                  credential: { try Self.keychainData(interactive: $0) }, version: { try await Self.installedVersion(home: $0) },
+                  credential: { _ in try await Self.keychainData() }, version: { try await Self.installedVersion(home: $0) },
                   fetch: { try await BillingHTTP.fetch($0) }, clock: { Date() })
         #endif
     }
 
-    init(home: URL, bindingsDirectory: URL, credential: @escaping @Sendable (Bool) throws -> Data,
+    init(home: URL, bindingsDirectory: URL, credential: @escaping @Sendable (Bool) async throws -> Data,
          version: @escaping @Sendable (URL) async throws -> String,
          fetch: @escaping @Sendable (URLRequest) async throws -> BillingHTTPReply, clock: @escaping @Sendable () -> Date,
          consent: ProviderConsent? = nil) {
@@ -145,23 +141,13 @@ public struct ClaudeResetCredits: Sendable {
             if let lease { try consent?.check(lease, interactive: interactive) }
         }
         try checkOwner()
-        // An interactive Keychain lookup can wait for the user beyond the lifetime of this refresh.
-        let bytes: Data = try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(with: Result {
-                    if let lease {
-                        guard try verifiedIdentity() == identity else { throw SourceFailure.identityChanged(Self.changed) }
-                        try consent?.check(lease, interactive: interactive)
-                    }
-                    do { return try credential(interactive) }
-                    catch SourceFailure.profileUnavailable(let message) {
-                        if let lease { try consent?.revoke(lease) }
-                        throw SourceFailure.profileUnavailable(message)
-                    } catch where lease != nil {
-                        throw SourceFailure.profileUnavailable(Self.restoreSignIn)
-                    }
-                })
-            }
+        let bytes: Data
+        do { bytes = try await credential(interactive) }
+        catch SourceFailure.profileUnavailable(let message) {
+            if let lease { try consent?.revoke(lease) }
+            throw SourceFailure.profileUnavailable(message)
+        } catch where lease != nil && !(error is CancellationError) {
+            throw SourceFailure.profileUnavailable(Self.restoreSignIn)
         }
         try checkOwner()
         let token = try Self.accessToken(bytes, at: max(now, clock()))
@@ -235,27 +221,43 @@ public struct ClaudeResetCredits: Sendable {
         return oauth.accessToken
     }
 
-    #if canImport(Security)
-    private static func keychainData(interactive: Bool) throws -> Data {
-        let context = LAContext()
-        context.interactionNotAllowed = !interactive
-        if interactive { context.localizedReason = "Read Limit Reset Credits for your selected Claude Work account." }
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "Claude Code-credentials",
-                                    kSecAttrAccount as String: NSUserName(), kSecMatchLimit as String: kSecMatchLimitOne,
-                                    kSecReturnData as String: true, kSecUseAuthenticationContext as String: context]
-        var value: CFTypeRef?
-        let status = try BillingCredentials.withInteraction(interactive) { SecItemCopyMatching(query as CFDictionary, &value) }
-        switch status {
-        case errSecSuccess:
-            guard let data = value as? Data else { throw SourceFailure.profileUnavailable(restoreSignIn) }
-            return data
-        case errSecItemNotFound: throw SourceFailure.profileUnavailable(restoreSignIn)
-        case errSecUserCanceled: throw SourceFailure.unavailable(permissionCancelled)
-        case errSecInteractionNotAllowed, errSecAuthFailed: throw SourceFailure.unavailable(permissionNeeded)
-        default: throw SourceFailure.unavailable("Keychain could not read the selected Claude Work sign-in (\(status)).")
+    // `security -w` prints the secret as hex when any byte is not printable ASCII, such as UTF-8 in a JSON value.
+    package static func securityPassword(_ output: Data) -> Data {
+        var data = output
+        while data.last == UInt8(ascii: "\n") { data.removeLast() }
+        guard data.first != UInt8(ascii: "{"), data.count % 2 == 0,
+              let text = String(data: data, encoding: .ascii), text.allSatisfy(\.isHexDigit) else { return data }
+        var bytes = Data(capacity: data.count / 2)
+        var index = text.startIndex
+        while index < text.endIndex {
+            let next = text.index(index, offsetBy: 2)
+            guard let byte = UInt8(text[index..<next], radix: 16) else { return data }
+            bytes.append(byte)
+            index = next
         }
+        return bytes
     }
 
+    #if !os(Linux)
+    // Claude Code writes this item through /usr/bin/security, so its ACL already trusts that tool.
+    // A direct SecItem read needs a per-build grant that every PromptFuel rebuild loses.
+    private static func keychainData() async throws -> Data {
+        let arguments = ["find-generic-password", "-s", "Claude Code-credentials", "-a", NSUserName(), "-w"]
+        let result: ProcessOutput
+        do {
+            result = try await ProcessRunner.run(URL(fileURLWithPath: "/usr/bin/security"), arguments: arguments,
+                                                 timeout: 10, maxOutput: 512 << 10)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw SourceFailure.unavailable("Keychain could not read the selected Claude Work sign-in.")
+        }
+        switch result.status {
+        case 0: return securityPassword(result.output)
+        case 44: throw SourceFailure.profileUnavailable(restoreSignIn)
+        default: throw SourceFailure.unavailable("Keychain could not read the selected Claude Work sign-in (\(result.status)).")
+        }
+    }
     #endif
 
     private static func validVersion(_ value: String) -> Bool {

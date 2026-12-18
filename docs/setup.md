@@ -55,11 +55,11 @@ PromptFuel reads local files maintained by T3 Code and provider CLIs. It never w
 - **Cursor · Overall & Grok Bot:** A single enabled T3 `cursor` instance plus `~/.cursor/cli-config.json`.
 - **Antigravity Work & Personal:** The Work slot requires the `antigravity` T3 instance with `config.authMethod` set to `oauth-business`, or to `oauth-personal` with a nonempty `config.gcpProject`. Antigravity CLI 1.5.29 removed `oauth-business`, and a Google sign-in with a GCP project still bills that project. Weekly history also requires a nonempty `config.gcpProject`. The Personal slot selects an Antigravity instance named `Antigravity - Personal`.
 
-## Optional interactive Keychain connections
+## Optional Keychain sign-in reads
 
-For a matching local profile, PromptFuel first tries to read its existing CLI sign-in from the login Keychain without showing a dialog. If Keychain requires permission, the meter offers a Connect button. Only pressing that button can open the permission prompt.
+For a matching local profile, PromptFuel reads its existing CLI sign-in from the login Keychain without showing a dialog. If Keychain requires permission for the Cursor sign-in, the Grok Bot meter offers a Connect button. Only pressing that button can open the permission prompt.
 
-- **Claude Limit Reset Credits (`Connect Claude`):** Prompts for Keychain access to `Claude Code-credentials` (for the current macOS user), verifies the OAuth profile against your bound Claude Work account, and reads reset-credit grants in memory. Requires a local `claude` CLI binary (for version detection) and an already-bound Claude Work profile.
+- **Claude Limit Reset Credits:** Runs `/usr/bin/security find-generic-password -s "Claude Code-credentials" -a <macOS user> -w` for the current macOS user. Claude Code writes that item with `/usr/bin/security`, so the item already trusts that tool. The read shows no Keychain access dialog (macOS still asks for your password if the login keychain is locked) and keeps working after you rebuild PromptFuel, so the Mac app has no Connect Claude button. PromptFuel then verifies the OAuth profile against your bound Claude Work account and reads reset-credit grants in memory. Requires a local `claude` CLI binary (for version detection) and an already-bound Claude Work profile.
 - **Grok Bot allowance (`Connect Cursor…`):** Prompts for Keychain access to `cursor-access-token` (`cursor-user`), verifies the account against your bound Cursor profile, and reads the Grok Bot dashboard meter.
 
 ## Optional API billing keys
