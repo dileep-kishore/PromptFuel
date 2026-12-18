@@ -46,6 +46,13 @@ import Testing
         var sent: [URLRequest] { lock.withLock { requests } }
     }
 
+    @Test func securityPasswordDecodesHexOutput() {
+        let json = Data(#"{"claudeAiOauth":{"accessToken":"café"}}"#.utf8)
+        let hex = Data((json.map { String(format: "%02x", $0) }.joined() + "\n").utf8)
+        #expect(ClaudeResetCredits.securityPassword(hex) == json)
+        #expect(ClaudeResetCredits.securityPassword(Self.token + Data("\n".utf8)) == Self.token)
+    }
+
     @Test func accountBoundReadUsesTheSameTokenAndOnlyConnectAsksForConsent() async throws {
         let fixture = try Fixture()
         defer { fixture.clean() }

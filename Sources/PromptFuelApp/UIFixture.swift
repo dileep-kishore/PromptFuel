@@ -26,7 +26,6 @@ enum UIFixture {
         sample.accounts[.codexWork] = AccountReading(account: .codexWork, state: .measured,
             windows: [QuotaWindow(label: "Session", remaining: 55, start: start, reset: reset)],
             observedAt: now, source: "Offline Work fixture")
-        sample.statuses[ClaudeResetCredits.sourceKey] = SourceStatus(message: ClaudeResetCredits.permissionNeeded)
         sample.accounts[.codexPersonal]?.identity = "fixture-owner-personal"
         sample.accounts[.codexWork]?.identity = "fixture-owner-work"
         sample.codexResetCredits = [
