@@ -40,6 +40,12 @@ package enum Display {
         return "\(minutes / 1440)d \((minutes % 1440) / 60)h"
     }
 
+    package static func reset(_ date: Date, now: Date) -> String? {
+        guard date > now else { return nil }
+        let time = date.formatted(Date.FormatStyle().weekday(.abbreviated).hour().minute())
+        return "Resets " + time + " · " + duration(date.timeIntervalSince(now))
+    }
+
     package static func age(_ date: Date?, now: Date) -> String {
         guard let date else { return "No reading yet" }
         let elapsed = now.timeIntervalSince(date)
@@ -169,6 +175,11 @@ package struct AccountPresentation {
         guard let window, let start = window.start, let reset = window.reset,
               window.pace(at: now, stale: stale) != nil, reset > start else { return nil }
         return min(max(reset.timeIntervalSince(now) / reset.timeIntervalSince(start), 0), 1)
+    }
+
+    package func resetLabel(at now: Date) -> String? {
+        guard !expired, let reset = window?.reset else { return nil }
+        return Display.reset(reset, now: now)
     }
 
     package var overviewValue: String {
