@@ -11,8 +11,10 @@ preflight() {
     [[ -x /usr/bin/python3 ]] || die "the history reader requires /usr/bin/python3."
     local shell_version libraries
     shell_version=$(noctalia --version 2>/dev/null) || die "Noctalia is missing from PATH."
-    [[ $shell_version =~ ^noctalia[[:space:]]v?5\.6\.[0-9]+([[:space:]]|$) ]] ||
-        die "Noctalia API support is unverified for ${shell_version%%(*}. This package supports Noctalia 5.6."
+    # A minimum only: Noctalia itself refuses plugins whose plugin_api it no longer supports.
+    [[ $shell_version =~ ^noctalia[[:space:]]v?([0-9]+)\.([0-9]+)\. ]] &&
+        (( BASH_REMATCH[1] > 5 || (BASH_REMATCH[1] == 5 && BASH_REMATCH[2] >= 6) )) ||
+        die "Noctalia 5.6 or later is required. Found ${shell_version%% (*}."
     libraries=$(LC_ALL=C ldd "$helper" 2>&1) || die "the system dynamic loader cannot inspect the helper. Rebuild on this Linux distribution."
     if [[ $libraries == *"not found"* ]]; then
         echo "$libraries" | awk '/not found/{print "PromptFuel: missing runtime library or ABI: " $0}' >&2

@@ -125,6 +125,24 @@ local function shell()
     return h
 end
 
+-- Runs the packaged launcher with a stub helper, so an accepted shell fails at the library check instead.
+local function launcherError(version)
+    local pipe = assert(io.popen(([[
+        set -e; dir=$(mktemp -d); trap 'rm -rf -- "$dir"' EXIT
+        mkdir -p "$dir/bin/PromptFuel_PromptFuelCore.resources" "$dir/path"
+        cp Packaging/Linux/promptfuel-noctalia "$dir/bin/"
+        touch "$dir/bin/PromptFuel_PromptFuelCore.resources/history_projector.py"
+        printf '#!/bin/sh\n' > "$dir/bin/promptfuel-noctalia-core"
+        printf '#!/bin/sh\necho "noctalia v%s (v%s)"\n' > "$dir/path/noctalia"
+        chmod +x "$dir/bin/promptfuel-noctalia-core" "$dir/path/noctalia"
+        PATH="$dir/path:$PATH" "$dir/bin/promptfuel-noctalia" preflight 2>&1 || true
+    ]]):gsub("%%s", version), "r"))
+    local message = pipe:read("*a")
+    pipe:close()
+    assert(message:find("^PromptFuel: "), message)
+    return message
+end
+
 local function find(node, predicate)
     if predicate(node) then return node end
     for _, child in ipairs(node.children) do
@@ -293,13 +311,16 @@ local function interactions()
     recovered:answer(recovered:take("display"),g2,1,newest)
     recovered:send("change",9,g1,1)
     check(#recovered.calls == 0 and #recovered.values.display.pins == 0,"retired owner cannot overwrite new owner")
+    for _, version in ipairs({"5.6.0", "5.8.0", "5.10.1", "6.0.0"}) do
+        check(launcherError(version):find("cannot inspect the helper",1,true),"launcher accepts Noctalia " .. version)
+    end
     local unsupported = shell()
-    unsupported.preflight = {exitCode=1, stderr="PromptFuel: Noctalia API support is unverified for noctalia v5.7.1. This package supports Noctalia 5.6."}
+    unsupported.preflight = {exitCode=1, stderr=launcherError("5.5.0")}
     unsupported:load("service")
     local badShell = unsupported:load("panel"); badShell.onOpen()
-    check(#unsupported.streams == 0 and unsupported.values.health == "unsupportedShell" and unsupported.values.shellVersion == "5.7.1",
+    check(#unsupported.streams == 0 and unsupported.values.health == "unsupportedShell" and unsupported.values.shellVersion == "5.5.0",
         "unsupported API detected before collector startup")
-    check(find(badShell.tree,function(n) return n.props.text and n.props.text:find("5.7.1",1,true) end),
+    check(find(badShell.tree,function(n) return n.props.text and n.props.text:find("5.5.0",1,true) end),
         "unsupported shell version reaches the panel")
     local failed = shell(); failed.files = false; local svc = failed:load("service")
     check(failed.values.health == "missingHelper" and #failed.streams == 0,"missing executable")

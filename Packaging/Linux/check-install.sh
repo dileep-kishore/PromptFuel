@@ -69,7 +69,7 @@ echo 'noctalia v4.6.0'
 SHIM
 chmod +x /tmp/shims/noctalia
 if env PATH=/tmp/shims:/usr/bin "$entry" doctor >/tmp/unsupported 2>&1; then exit 1; fi
-grep -q 'Noctalia API support is unverified' /tmp/unsupported
+grep -Fq 'Noctalia 5.6 or later is required. Found noctalia v4.6.0.' /tmp/unsupported
 "$installer" uninstall
 [[ ! -e $base && ! -L $entry && ! -L $plugin ]]
 [[ $(<"$prefs") == '{"keep":"selection"}' ]]
