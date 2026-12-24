@@ -5,7 +5,7 @@
 <h1 align="center">PromptFuel</h1>
 
 <p align="center">
-  AI subscription allowances, API billing totals, and local token history in the macOS menu bar and the Noctalia 5.6 bar on Linux.
+  AI subscription allowances, API billing totals, and local token history in the macOS menu bar and the Noctalia bar on Linux.
 </p>
 
 <p align="center">

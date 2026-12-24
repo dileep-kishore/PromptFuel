@@ -15,7 +15,7 @@
     "connectClaude": "Connect Claude", "connectCursor": "Connect Cursor", "disconnectClaude": "Disconnect Claude", "disconnectCursor": "Disconnect Cursor",
     "starting": "Starting the local PromptFuel helper…", "missingHelper": "Install the PromptFuel helper, then retry.",
     "lost": "The local helper stopped responding. Reconnecting…", "protocol": "The plugin and helper use incompatible data. Install a matching pair.",
-    "packageError": "The helper package failed its startup check. Run promptfuel-noctalia doctor.", "unsupportedShell": "This PromptFuel package supports Noctalia 5.6. Installed shell version is unverified.", "paused": "Collection paused. Check the saved PromptFuel state and settings.", "suspended": "Collection is paused during sleep.", "actionError": "The helper could not complete that action. Check the source status or run promptfuel-noctalia doctor.",
+    "packageError": "The helper package failed its startup check. Run promptfuel-noctalia doctor.", "unsupportedShell": "PromptFuel needs Noctalia 5.6 or later. Check the installed shell version.", "paused": "Collection paused. Check the saved PromptFuel state and settings.", "suspended": "Collection is paused during sleep.", "actionError": "The helper could not complete that action. Check the source status or run promptfuel-noctalia doctor.",
     "ready": "Awaiting readings", "working": "Waiting for the local helper…", "captured": "Completed UTC days", "charges": "Account-wide API charges"
   }
 }

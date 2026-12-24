@@ -1,10 +1,10 @@
 # PromptFuel on Tsuki
 
-PromptFuel collects allowances and usage history on Tsuki and shows them in the Noctalia bar. The default pins are **Claude Work** and **Codex Personal**. Both Macs can be asleep. Noctalia 5.6 runs the Luau plugin, and its service starts one local Swift helper shared by all bar instances. The helper uses the same accounting code and Python history reader as the Mac app.
+PromptFuel collects allowances and usage history on Tsuki and shows them in the Noctalia bar. The default pins are **Claude Work** and **Codex Personal**. Both Macs can be asleep. Noctalia 5.6 or later runs the Luau plugin, and its service starts one local Swift helper shared by all bar instances. The helper uses the same accounting code and Python history reader as the Mac app.
 
 ## Install and enable
 
-Run these commands in a terminal **inside Tsuki’s graphical session**. The target is x86-64 CachyOS with Noctalia 5.6.x, plugin API 48, Python 3.11 or later, SQLite, GLib, libsecret and libcurl. The package carries its Swift runtime. Optional billing key entry uses Zenity and an unlocked default Secret Service collection.
+Run these commands in a terminal **inside Tsuki’s graphical session**. The target is x86-64 CachyOS with Noctalia 5.6 or later (plugin API 48), Python 3.11 or later, SQLite, GLib, libsecret and libcurl. The package carries its Swift runtime. Optional billing key entry uses Zenity and an unlocked default Secret Service collection.
 
 From the PromptFuel checkout, build the package into a new directory. This downloads a pinned compiler into a temporary build environment. On a compatible Linux machine that already has the Swift development toolchain, the alternative build entry is `Scripts/build-noctalia.sh`.
 

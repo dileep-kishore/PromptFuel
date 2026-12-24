@@ -180,9 +180,9 @@ local function start()
         if not result or result.exitCode ~= 0 or result.timedOut or result.stderrTruncated then
             local reason = "packageError"
             local err = result and result.stderr or ""
-            if type(err) == "string" and #err < 4096 and err:find("Noctalia API support is unverified",1,true) then
+            if type(err) == "string" and #err < 4096 and err:find("Noctalia 5.6 or later is required",1,true) then
                 reason = "unsupportedShell"
-                local version = err:match("unverified for noctalia v?(%d+%.%d+%.%d+)")
+                local version = err:match("Found noctalia v?(%d+%.%d+%.%d+)")
                 runtime.set("shellVersion", version and #version <= 24 and version or nil)
             end
             scheduleStart(reason)
